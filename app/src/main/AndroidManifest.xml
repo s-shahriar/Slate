@@ -36,5 +36,10 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- Android's answers while installing an update (update/SelfInstaller.kt). -->
+        <receiver
+            android:name=".update.SelfInstaller$InstallResult"
+            android:exported="false" />
     </application>
 </manifest>

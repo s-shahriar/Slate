@@ -416,7 +416,7 @@ fun AdminScreen(vm: SlateViewModel, onBack: () -> Unit) {
                 when (tab) {
                     "import" -> ImportPanel(m, importState, catalog,
                         onSubAdded = { cat, sub -> subExtras = subExtras + (cat to (subExtras[cat].orEmpty().filter { it.slug != sub.slug } + sub)) },
-                        onInserted = { dataVersion++; scope.launch { m.content.refresh() } })
+                        onInserted = { dataVersion++; m.refreshInBackground() })
                     else -> ManagePanel(m, rows, error, { rows = it }, catalog, importsOnly = tab == "recent", dataVersion = dataVersion,
                         onSubAdded = { cat, sub -> subExtras = subExtras + (cat to (subExtras[cat].orEmpty().filter { it.slug != sub.slug } + sub)) })
                 }
@@ -567,7 +567,7 @@ private fun ManagePanel(
         record(row, "move", "Topic: ${catalog.catName(fromSlug)} → ${catalog.catName(slug)}", catalog.catName(slug)) {
             moveTo(cur, fromSlug, fromSub)
         }
-        scope.launch { m.content.refresh() }
+        m.refreshInBackground()
     }
 
     suspend fun subTo(row: LivemcqAdmin.Row, sub: String?) {
@@ -581,7 +581,7 @@ private fun ManagePanel(
         record(row, "subtopic", "Sub-topic: ${from?.let { catalog.subName(row.slug, it) } ?: "none"} → ${sub?.let { catalog.subName(row.slug, it) } ?: "none"}", row.catName) {
             subTo(cur, from)
         }
-        scope.launch { m.content.refresh() }
+        m.refreshInBackground()
     }
 
     val studyList = importsOnly && !batchLoading
@@ -695,7 +695,7 @@ private fun ManagePanel(
                     deleting = true
                     try {
                         LivemcqAdmin.deleteFavoriteIds(m.db, listOf(r.favoriteId ?: ""))
-                        applyRows((rowsNow.value ?: shownRows).filter { it.id != r.id }); scope.launch { m.content.refresh() }
+                        applyRows((rowsNow.value ?: shownRows).filter { it.id != r.id }); m.refreshInBackground()
                         record(r, "delete", "Deleted permanently", r.catName)
                     } catch (e: Exception) { err = e.message ?: "Delete failed"; record(r, "delete", "Delete failed", r.catName, error = err) }
                     deleting = false; confirm = null

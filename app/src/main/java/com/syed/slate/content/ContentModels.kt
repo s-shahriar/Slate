@@ -26,6 +26,13 @@ class Item(
     val isQuizzable: Boolean
         get() = data.optJSONObject("options") != null && data.optString("correct_answer").isNotEmpty() &&
             !data.isNull("correct_answer")
+
+    /**
+     * Counts toward a topic's number: a quizzable MCQ, or a long-form card (written / extra / viva / wgk / wfin).
+     * The same rule as the databases' `category_counts` view, so Slate and the web show one number; an
+     * open-ended row or an MCQ without options or an answer is cached but never counted.
+     */
+    val isPlayable: Boolean get() = isQuizzable || LongForm.isLongForm(this)
 }
 
 data class TopicInfo(val group: String, val slug: String, val name: String, val count: Int) {
@@ -118,7 +125,7 @@ object TopicCatalog {
         val groups = groupKeys.map { g ->
             val topics = byTopic.keys.filter { it.startsWith("$g/") }.map { key ->
                 val slug = key.substringAfter('/')
-                TopicInfo(g, slug, topicName(module, slug, names[key]), byTopic.getValue(key).size)
+                TopicInfo(g, slug, topicName(module, slug, names[key]), byTopic.getValue(key).count { it.isPlayable })
             }.sortedWith(
                 compareBy<TopicInfo>(
                     { topicSort[it.key] ?: ictOrder.indexOf(it.slug).let { i -> if (i < 0) 999 else i } },

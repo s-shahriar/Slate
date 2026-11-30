@@ -149,7 +149,8 @@ fun StudyScreen(
                         if (sub != row!!.subtopic) LivemcqAdmin.setSubtopic(m.db, listOf(fid), sub)
                         editItem = null
                         toast("Saved")
-                        if (slug != row!!.slug) m.content.refresh() // the question moved: the module's lists must follow
+                        // The question moved (topic or sub-topic): the module's lists and counts must follow.
+                        if (slug != row!!.slug || sub != row!!.subtopic) m.refreshInBackground()
                     } catch (e: Exception) { toast(e.message ?: "Failed", ok = false) }
                     editBusy = false
                 }

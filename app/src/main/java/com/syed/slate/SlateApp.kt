@@ -38,6 +38,12 @@ class ModuleServices(app: Application, val id: ModuleId, private val scope: Coro
 
     init { content.bindHidden(scope, trash.hidden) }
 
+    /**
+     * A refresh that outlives the screen that asked for it. Started from a screen's own scope, leaving the screen
+     * cancelled it half-way and reported "Couldn't update" (the old copy stayed).
+     */
+    fun refreshInBackground() { scope.launch { content.refresh() } }
+
     /** Pushes every queue now, skipping any backoff wait: flags, recycle-bin ops, highlights and the routine. */
     fun flushNow() { progress.retryNow(); trash.retryNow(); highlights.retryNow(); routine.retryNow() }
 }

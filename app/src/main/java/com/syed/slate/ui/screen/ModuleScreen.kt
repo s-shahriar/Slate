@@ -455,7 +455,9 @@ private fun ModuleBody(id: ModuleId, content: ModuleContent, flags: Map<String, 
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(t.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                        Text("${t.count}", style = MaterialTheme.typography.labelLarge, color = p.text3)
+                        // Total (nailed included, the web's number) and, when there are any, how many are nailed.
+                        val nailed = content.items(t.group, t.slug).count { it.isPlayable && it.uid != null && flags[it.uid]?.nailed == true }
+                        Text(if (nailed > 0) "${t.count} · $nailed nailed" else "${t.count}", style = MaterialTheme.typography.labelLarge, color = p.text3)
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = p.text3)
                     }
                 }

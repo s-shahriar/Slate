@@ -94,6 +94,10 @@ fun UpdateCard(vm: SlateViewModel, showWhenIdle: Boolean, modifier: Modifier = M
                     Text("Version ${s.info.latestVersion} is ready", style = MaterialTheme.typography.titleMedium, color = ink)
                     Button(onClick = { vm.install(s.file, s.info) }) { Text("Install") }
                 }
+                is UpdateState.Installing -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SlateLoaderInline(20.dp)
+                    Text("Installing version ${s.info.latestVersion}…", color = ink)
+                }
                 is UpdateState.NeedsPermission -> {
                     Text("Allow Slate to install apps in the settings page that just opened, then come back and tap Install.", color = ink)
                     Button(onClick = { vm.install(s.file, s.info) }) { Text("Install") }

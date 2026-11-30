@@ -25,4 +25,10 @@ class MainActivity : ComponentActivity() {
             SlateNav(vm = vm, dark = dark, activity = this)
         }
     }
+
+    // Coming back to the app checks for new content and marks (cheap when nothing changed).
+    override fun onResume() {
+        super.onResume()
+        vm.onAppResumed()
+    }
 }

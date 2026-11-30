@@ -103,6 +103,8 @@ class ContentRepository(
     suspend fun refresh() = mutex.withLock {
         _sync.value = SyncState.Running("Checking for changes…")
         try {
+            // Read the version first: a change landing while this refresh runs then shows up as a newer version.
+            val serverV = serverVersion()
             val cached = full
             lastDelta = null
             val fresh = if (cached == null || cached.version < CACHE_VERSION) download() else delta(cached)
@@ -113,11 +115,31 @@ class ContentRepository(
             refreshPrefs.edit().putInt("added", r.delta.added).putInt("updated", r.delta.updated).putInt("removed", r.delta.removed)
                 .putBoolean("first", r.firstDownload).putLong("at", r.at).apply()
             _lastRefresh.value = r
+            if (serverV != null) refreshPrefs.edit().putLong(KEY_VERSION, serverV).apply()
             _sync.value = SyncState.Idle
             onRefreshed(fresh)
         } catch (e: Exception) {
             _sync.value = SyncState.Failed(e.message ?: "Download failed")
         }
+    }
+
+    /** The server's `content_version` (a trigger bumps it on every content change); null when it can't be read. */
+    private suspend fun serverVersion(): Long? = runCatching {
+        db.selectAll("content_version", "select=v&id=eq.1").firstOrNull()?.optLong("v")
+    }.getOrNull()
+
+    /**
+     * Refreshes only when something changed on the server since the last successful refresh (or there is no
+     * up-to-date offline copy yet). One tiny read when nothing changed, so it can run on every module open and
+     * every return to the app: content added or edited on the web reaches every screen without the Refresh button.
+     */
+    suspend fun refreshIfChanged() {
+        val current = full
+        if (current != null && current.version >= CACHE_VERSION) {
+            val v = serverVersion() ?: return
+            if (refreshPrefs.getLong(KEY_VERSION, -1L) == v) return
+        }
+        refresh()
     }
 
     suspend fun clear() = mutex.withLock {
@@ -205,6 +227,7 @@ class ContentRepository(
     @Volatile private var lastDelta: Delta? = null
 
     private companion object {
+        const val KEY_VERSION = "contentV"
         const val GENERAL_COLS = "id,uid,type,question,options,correct_answer,correct_answer_text,explanation,extra,sort_order,updated_at,categories!inner(slug,module)"
         const val ICT_COLS = "id,uid,module,category_slug,question,payload,sort_order,updated_at"
     }

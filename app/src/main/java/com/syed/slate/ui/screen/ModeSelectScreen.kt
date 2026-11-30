@@ -85,7 +85,8 @@ fun ModeSelectScreen(
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             ModeCard(Icons.Filled.PlayArrow, "MCQ Mode", "$quizzable questions", quizzable > 0) { chooser = true }
-            ModeCard(Icons.AutoMirrored.Filled.MenuBook, "Study Mode", "${items.size} questions", items.isNotEmpty(), onStudy)
+            val studyable = items.count { it.isQuizzable }
+            ModeCard(Icons.AutoMirrored.Filled.MenuBook, "Study Mode", "$studyable questions", studyable > 0, onStudy)
         }
     }
 
