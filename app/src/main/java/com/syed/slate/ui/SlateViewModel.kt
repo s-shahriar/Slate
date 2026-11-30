@@ -61,16 +61,6 @@ class SlateViewModel(private val app: Application) : AndroidViewModel(app) {
 
     var exam: ExamSpec? = null
 
-    init {
-        // A new version is running: its APK from the last update is no longer needed.
-        if (prefs.getString("lastVersion", null) != com.syed.slate.BuildConfig.VERSION_NAME) {
-            slate.updates.clearStaleDownloads()
-            prefs.edit().putString("lastVersion", com.syed.slate.BuildConfig.VERSION_NAME).apply()
-        }
-        ModuleId.entries.forEach { id -> viewModelScope.launch { slate.module(id).content.load() } }
-        autoCheckForUpdate()
-        watchInstallResults()
-    }
 
     // ── offline content ──────────────────────────────────────────────────
 
@@ -230,6 +220,20 @@ class SlateViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     fun dismissUpdate() { update = UpdateState.Idle }
+
+    // Last in the class on purpose: Kotlin runs initializers top to bottom, and the coroutines started here run at
+    // once on Dispatchers.Main.immediate. Declared above the fields they read (update, downloadJob, …), the install
+    // watcher hit an uninitialized "update" delegate and crashed every launch (0.8.35).
+    init {
+        // A new version is running: its APK from the last update is no longer needed.
+        if (prefs.getString("lastVersion", null) != com.syed.slate.BuildConfig.VERSION_NAME) {
+            slate.updates.clearStaleDownloads()
+            prefs.edit().putString("lastVersion", com.syed.slate.BuildConfig.VERSION_NAME).apply()
+        }
+        ModuleId.entries.forEach { id -> viewModelScope.launch { slate.module(id).content.load() } }
+        autoCheckForUpdate()
+        watchInstallResults()
+    }
 
     private companion object { const val DAY_MS = 24L * 60 * 60 * 1000 }
 }
