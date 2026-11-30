@@ -603,8 +603,14 @@ private fun SavedTile(icon: ImageVector, label: String, count: Int?, color: Colo
             .border(1.dp, p.outline, RoundedCornerShape(20.dp)).clickable(onClick = onClick).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(Modifier.size(38.dp).clip(CircleShape).background(color.copy(alpha = .15f)), contentAlignment = Alignment.Center) {
-            Icon(icon, null, Modifier.size(20.dp), tint = color)
+        // The chevron sits up here, beside the icon, so the label below gets the tile's full width
+        // ("Important" was cut to "Import…" in a three-tile row when the chevron shared its line).
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(38.dp).clip(CircleShape).background(color.copy(alpha = .15f)), contentAlignment = Alignment.Center) {
+                Icon(icon, null, Modifier.size(20.dp), tint = color)
+            }
+            Spacer(Modifier.weight(1f))
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp), tint = p.text3)
         }
         Column {
             // A word ("Start") is set smaller than a count, in a box of the count's height so the labels stay level.
@@ -613,10 +619,7 @@ private fun SavedTile(icon: ImageVector, label: String, count: Int?, color: Colo
                     style = if (value != null) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold, color = if (value != null) color else androidx.compose.ui.graphics.Color.Unspecified, maxLines = 1)
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp), tint = p.text3)
-            }
+            Text(label, style = MaterialTheme.typography.titleSmall, maxLines = 1, softWrap = false)
         }
     }
 }
