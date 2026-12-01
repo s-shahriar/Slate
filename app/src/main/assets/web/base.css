@@ -1,10 +1,8 @@
 /* Base for Slate's pre-rendered formula pages. Colours come from the :root variables Slate injects. */
-@font-face { font-family: 'Plus Jakarta Sans'; src: url(fonts/plus_jakarta_sans_regular.ttf); font-weight: 400; }
-@font-face { font-family: 'Plus Jakarta Sans'; src: url(fonts/plus_jakarta_sans_semibold.ttf); font-weight: 600; }
-@font-face { font-family: 'Plus Jakarta Sans'; src: url(fonts/plus_jakarta_sans_bold.ttf); font-weight: 700; }
-@font-face { font-family: 'Inter'; src: url(fonts/inter_regular.ttf); font-weight: 400; }
-@font-face { font-family: 'Inter'; src: url(fonts/inter_medium.ttf); font-weight: 500; }
-@font-face { font-family: 'Inter'; src: url(fonts/inter_semibold.ttf); font-weight: 600 700; }
+@font-face { font-family: 'Noto Sans'; src: url(fonts/noto_sans_regular.ttf); font-weight: 400; }
+@font-face { font-family: 'Noto Sans'; src: url(fonts/noto_sans_medium.ttf); font-weight: 500; }
+@font-face { font-family: 'Noto Sans'; src: url(fonts/noto_sans_semibold.ttf); font-weight: 600; }
+@font-face { font-family: 'Noto Sans'; src: url(fonts/noto_sans_bold.ttf); font-weight: 700 800; }
 @font-face { font-family: 'JetBrains Mono'; src: url(fonts/jetbrains_mono_regular.ttf); font-weight: 400; }
 /* The same global reset the web apps start from (index.css). Without it headings, paragraphs and figures keep the browser's
    default margins and the pages come out with big gaps the web does not have. */

@@ -60,7 +60,7 @@ internal fun themeVariables(p: Palette, dark: Boolean): String = buildString {
     v("shadow-md", if (dark) "0 2px 10px rgba(0,0,0,.30)" else "0 2px 10px rgba(19,32,41,.06)"); v("grad-brand", hex(p.primary))
     v("sx-kw", hex(p.primary)); v("sx-str", hex(p.ok)); v("sx-num", hex(p.warn)); v("sx-cm", hex(p.text3)); v("sx-fn", hex(TopicColors.of(6, dark)))
     v("hover-bg", rgba(p.primary, .07f)); v("surface-glass", rgba(p.surface, .97f)); v("shadow-sm", "0 1px 2px rgba(0,0,0,.05)")
-    v("font-body", "'Inter','Noto Sans Bengali',system-ui,sans-serif"); v("font-display", "'Plus Jakarta Sans','Noto Sans Bengali',system-ui,sans-serif")
+    v("font-body", "'Noto Sans','Noto Sans Bengali',system-ui,sans-serif"); v("font-display", "'Noto Sans','Noto Sans Bengali',system-ui,sans-serif")
     for (n in 1..12) v("topic-$n", hex(TopicColors.of(n, dark)))
     for (c in com.syed.slate.highlight.HIGHLIGHT_COLORS) v("hl-$c", (if (dark) com.syed.slate.ui.theme.Highlights.dark(c) else com.syed.slate.ui.theme.Highlights.light(c)).fill.let { rgba(it, it.alpha) })
     append("}")
