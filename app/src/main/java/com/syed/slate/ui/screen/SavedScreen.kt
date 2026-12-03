@@ -51,6 +51,8 @@ import com.syed.slate.content.LongForm
 import com.syed.slate.ui.reader.LongCard
 import com.syed.slate.content.PoolSet
 import com.syed.slate.content.QuizPool
+import com.syed.slate.content.segment
+import com.syed.slate.content.subsegment
 import com.syed.slate.progress.Flag
 import com.syed.slate.progress.FlagRules
 import com.syed.slate.ui.SlateViewModel
@@ -66,7 +68,10 @@ private const val PAGE = 20
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SavedScreen(vm: SlateViewModel, id: ModuleId, kind: PoolSet, group: String, onBack: () -> Unit) {
+fun SavedScreen(
+    vm: SlateViewModel, id: ModuleId, kind: PoolSet, group: String, onBack: () -> Unit,
+    onlyTopic: String? = null, onlySegment: String? = null,
+) {
     val m = vm.module(id)
     val state by m.content.state.collectAsState()
     val flags by m.progress.flags.collectAsState()
@@ -85,13 +90,18 @@ fun SavedScreen(vm: SlateViewModel, id: ModuleId, kind: PoolSet, group: String, 
         content?.groups?.filter { group == "all" || it.key == group }.orEmpty()
     }
     val topicNames = remember(scope) { scope.flatMap { it.topics }.associate { it.key to it.name } }
+    // One Extra category's list level (GK's groups, or a BB AD segment's topics): chips are its groups, not categories.
+    fun keyOf(it: Item): String = if (onlyTopic == null) "${it.group}/${it.topic}"
+        else (if (onlySegment != null) it.subsegment else it.segment) ?: "অন্যান্য"
+    fun nameOf(key: String): String = topicNames[key] ?: key.replace(Regex("^[০-৯0-9]+\\.\\s*"), "")
     val set = if (kind == PoolSet.IMPORTANT && weakOnly) PoolSet.WEAK else kind
     val saved: List<Item> = remember(content, scope, flags, set) {
         scope.flatMap { g -> g.topics.flatMap { content!!.items(g.key, it.slug) } }
             .filter { (it.isQuizzable || LongForm.isLongForm(it)) && QuizPool.matches(set, it.uid?.let(flags::get)) }
+            .filter { onlyTopic == null || (it.topic == onlyTopic && (onlySegment == null || it.segment == onlySegment)) }
     }
-    val perTopic = remember(saved) { saved.groupingBy { "${it.group}/${it.topic}" }.eachCount() }
-    val shownItems = remember(saved, topic) { if (topic == null) saved else saved.filter { "${it.group}/${it.topic}" == topic } }
+    val perTopic = remember(saved) { saved.groupingBy { keyOf(it) }.eachCount() }
+    val shownItems = remember(saved, topic) { if (topic == null) saved else saved.filter { keyOf(it) == topic } }
     // Nailing / un-marking the card at the top of the screen drops it from this list: stay on the next one.
     com.syed.slate.ui.component.KeepPlaceOnRemoval(list, shownItems.map { it.id })
     val pages = maxOf(1, (shownItems.size + PAGE - 1) / PAGE)
@@ -101,7 +111,7 @@ fun SavedScreen(vm: SlateViewModel, id: ModuleId, kind: PoolSet, group: String, 
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             SlateTopBar(
-                title = { BarTitle("$title · ${saved.size}", style = MaterialTheme.typography.titleLarge) },
+                title = { BarTitle(listOfNotNull(title, onlySegment).joinToString(" — ") + " · ${saved.size}", style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
                 actions = {
                     if (saved.any { it.group in LongForm.shortAnswer }) IconButton(onClick = { cover = !cover }) {
@@ -120,7 +130,7 @@ fun SavedScreen(vm: SlateViewModel, id: ModuleId, kind: PoolSet, group: String, 
         ) {
             item {
                 SlateDropdown(
-                    listOf(DropOption<String?>(null, "All topics", saved.size)) + perTopic.entries.map { (key, n) -> DropOption<String?>(key, topicNames[key] ?: key, n) },
+                    listOf(DropOption<String?>(null, "All topics", saved.size)) + perTopic.entries.map { (key, n) -> DropOption<String?>(key, nameOf(key), n) },
                     topic, { topic = it; page = 0 },
                 )
             }
@@ -147,7 +157,7 @@ fun SavedScreen(vm: SlateViewModel, id: ModuleId, kind: PoolSet, group: String, 
             if (shownItems.isEmpty()) item { Text("Nothing here yet.", Modifier.padding(24.dp), style = MaterialTheme.typography.bodyLarge) }
             val first = page.coerceAtMost(pages - 1) * PAGE
             itemsIndexed(shownItems.drop(first).take(PAGE), key = { _, item -> item.id }) { i, item ->
-                val label = topicNames["${item.group}/${item.topic}"]
+                val label = nameOf(keyOf(item))
                 if (LongForm.isLongForm(item)) {
                     val key = item.uid ?: item.id
                     LongCard(item, null, key in openCards, item.uid?.let(flags::get) ?: Flag(), m.progress,

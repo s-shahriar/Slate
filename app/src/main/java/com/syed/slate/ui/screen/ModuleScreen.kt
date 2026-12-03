@@ -595,7 +595,7 @@ private fun bnN(n: Int) = n.toString().map { if (it.isDigit()) "০১২৩৪�
 
 /** Written's Nailed / Important tile: tinted in its colour, icon coin, big count, "saved · দেখো ›" footer (the web's action cards). */
 @Composable
-private fun SavedTile(icon: ImageVector, label: String, count: Int?, color: Color, modifier: Modifier, value: String? = null, onClick: () -> Unit) {
+internal fun SavedTile(icon: ImageVector, label: String, count: Int?, color: Color, modifier: Modifier, value: String? = null, onClick: () -> Unit) {
     val p = LocalPalette.current
     Column(
         // Theme surface and outline like the entry cards below; only the icon carries the Nailed / Important colour.

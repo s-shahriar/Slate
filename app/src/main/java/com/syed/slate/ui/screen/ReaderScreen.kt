@@ -2,6 +2,8 @@ package com.syed.slate.ui.screen
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Code
@@ -106,6 +108,7 @@ private sealed interface ListRow {
 fun ReaderScreen(
     vm: SlateViewModel, id: ModuleId, group: String, topic: String, segment: String?, focus: String?,
     onBack: () -> Unit, onSegment: (String) -> Unit, onFocusSegment: (String) -> Unit, onSwitchTopic: (String) -> Unit = {},
+    onSaved: (kind: PoolSet, segment: String?) -> Unit = { _, _ -> },
 ) {
     val m = vm.module(id)
     val state by m.content.state.collectAsState()
@@ -255,6 +258,19 @@ fun ReaderScreen(
                             com.syed.slate.ui.component.DropOption(ReaderFilter.WEAK, ReaderFilter.WEAK.label, weakCount),
                         ), filter, { filter = it },
                     )
+                }
+            }
+            // A list of groups (GK) or of a BB AD segment's topics: Nailed It / Important across all of them, like a
+            // module home's tiles.
+            val savedLevel = if (nested) segment != null && subName == null else segment == null && all.any { it.isQuizzable && it.segment != null }
+            if (savedLevel) item(key = "saved-tiles") {
+                val scoped = all.filter { !nested || it.segment == segName }
+                val nailedN = scoped.count { flags[it.uid]?.nailed == true }
+                val imp = scoped.filter { flags[it.uid]?.important == true }
+                val weakN = imp.count { flags[it.uid]?.weak == true }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SavedTile(Icons.Filled.Star, "Nailed It", nailedN, p.ok, Modifier.weight(1f)) { onSaved(PoolSet.NAILED, segName) }
+                    SavedTile(Icons.Filled.Bookmark, if (weakN > 0) "Important · $weakN weak" else "Important", imp.size, p.imp, Modifier.weight(1f)) { onSaved(PoolSet.IMPORTANT, segName) }
                 }
             }
             if (rows.isEmpty()) item {

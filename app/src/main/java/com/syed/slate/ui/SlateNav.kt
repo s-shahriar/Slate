@@ -212,6 +212,7 @@ fun SlateNav(vm: SlateViewModel, dark: Boolean, activity: Activity) {
                     vm, id, g, t, e.arguments!!.getString("segment"), focus,
                     onBack = { nav.popBackStack() },
                     onSegment = { seg -> nav.navigate("read/${id.key}/$g/$t?segment=${Uri.encode(seg)}") },
+                    onSaved = { kind, seg -> nav.navigate("saved/${id.key}/${kind.key}/$g?t=${Uri.encode(t)}&seg=${Uri.encode(seg ?: "")}") },
                     // From a search hit: replace this page with the segment page that holds the question.
                     onSwitchTopic = { nt -> nav.replace("read/${id.key}/$g/$nt") },
                     onFocusSegment = { seg ->
@@ -267,9 +268,20 @@ fun SlateNav(vm: SlateViewModel, dark: Boolean, activity: Activity) {
             val id = e.module()
             Themed(id.scope(), id) { ExamRunScreen(vm, onBack = { nav.popBackStack() }, onHome = { nav.toModuleHome(id) }) }
         }
-        composable("saved/{m}/{kind}/{g}") { e ->
+        composable(
+            "saved/{m}/{kind}/{g}?t={t}&seg={seg}",
+            listOf(
+                navArgument("t") { type = NavType.StringType; nullable = true; defaultValue = null },
+                navArgument("seg") { type = NavType.StringType; nullable = true; defaultValue = null },
+            ),
+        ) { e ->
             val id = e.module()
-            Themed(id.scope(), id) { SavedScreen(vm, id, PoolSet.of(e.arg("kind")), e.arg("g"), onBack = { nav.popBackStack() }) }
+            Themed(id.scope(), id) {
+                SavedScreen(
+                    vm, id, PoolSet.of(e.arg("kind")), e.arg("g"), onBack = { nav.popBackStack() },
+                    onlyTopic = e.arguments!!.getString("t")?.ifEmpty { null }, onlySegment = e.arguments!!.getString("seg")?.ifEmpty { null },
+                )
+            }
         }
     }
     }
