@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Hub
+import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Security
@@ -364,6 +365,7 @@ private fun segmentIcon(name: String?) = when (name) {
     "Server" -> Icons.Filled.Dns
     "Network" -> Icons.Filled.Hub
     "Lock" -> Icons.Filled.Lock
+    "Layers" -> Icons.Filled.Layers
     else -> Icons.Filled.Folder
 }
 
@@ -380,5 +382,6 @@ private val EXTRA_TOPICS = mapOf(
         "Client Server Architecture & Web Programming" to "Server", "Secure Programming" to "ShieldCheck",
         "Internet & Web Technology" to "Globe", "Emerging Technologies" to "Rocket", "Fintech" to "Landmark",
         "Payment Systems" to "CreditCard", "Big Data" to "Database", "Data Security" to "Lock", "CBDC" to "Coins",
+        "Virtualization" to "Layers",
     ),
 )
