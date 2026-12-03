@@ -2,6 +2,17 @@ package com.syed.slate.ui.screen
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.CreditCard
+import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.Hub
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MonetizationOn
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Factory
@@ -72,6 +83,7 @@ import com.syed.slate.content.QuizPool
 import com.syed.slate.content.SearchText
 import com.syed.slate.content.TopicCatalog
 import com.syed.slate.content.segment
+import com.syed.slate.content.subsegment
 import com.syed.slate.progress.Flag
 import com.syed.slate.ui.SlateViewModel
 import com.syed.slate.ui.reader.LongCard
@@ -80,7 +92,7 @@ import com.syed.slate.ui.theme.LocalPalette
 private enum class ReaderFilter(val label: String) { ALL("সব"), IMPORTANT("Important"), WEAK("Weak") }
 
 private sealed interface ListRow {
-    data class SegmentCard(val name: String, val count: Int, val icon: String? = null) : ListRow
+    data class SegmentCard(val name: String, val count: Int, val icon: String? = null, val key: String = name) : ListRow
     data class Label(val text: String, val key: String) : ListRow
     data class Card(val item: Item, val number: Int) : ListRow
 }
@@ -120,8 +132,16 @@ fun ReaderScreen(
     val haystacks = remember(all) { all.associate { it.id to SearchText.haystack(it) } }
     val tokens = SearchText.tokens(query)
 
+    // Extra with sub-groups (BB AD PREP › MCQ / Written › topic): a segment page lists its topics as entry cards and a
+    // topic opens on a page of its own; [segment] is then "segment › topic" ([SUB_SEP]).
+    val nested = group == "extra" && all.any { it.subsegment != null }
+    val segName = segment?.substringBefore(SUB_SEP)
+    val subName = segment?.takeIf { nested && SUB_SEP in it }?.substringAfter(SUB_SEP)
+    val inScope: (Item) -> Boolean = { segment == null || (it.segment == segName && (subName == null || (it.subsegment ?: OTHER_TOPIC) == subName)) }
+    val scopedCount = remember(all, segment) { all.count(inScope) }
+
     // Counts and filters are scoped to the segment page when one is open.
-    val notNailed = remember(all, flags, segment) { all.filter { flags[it.uid]?.nailed != true && (segment == null || it.segment == segment) } }
+    val notNailed = remember(all, flags, segment) { all.filter { flags[it.uid]?.nailed != true && inScope(it) } }
     val importantCount = notNailed.count { QuizPool.matches(PoolSet.IMPORTANT, flags[it.uid]) }
     val weakCount = notNailed.count { QuizPool.matches(PoolSet.WEAK, flags[it.uid]) }
     val visible = remember(notNailed, flags, filter, tokens, segment) {
@@ -135,16 +155,30 @@ fun ReaderScreen(
         }
     }
 
-    val rows = remember(visible, segment) {
+    val rows = remember(visible, segment, all, flags) {
         val layout = LongForm.layout(visible)
         buildList {
             if (segment == null) {
-                layout.segments.forEach { seg ->
+                (if (nested) layout.segments.sortedBy { s -> EXTRA_SEGMENTS[topic]?.indexOfFirst { it.first == s.name }?.takeIf { it >= 0 } ?: 99 } else layout.segments).forEach { seg ->
                     val icon = seg.subgroups.firstOrNull()?.items?.firstOrNull()?.data?.optString("segmentIcon")?.takeIf { it.isNotEmpty() }
-                    add(ListRow.SegmentCard(seg.name, seg.count, icon))
+                    add(ListRow.SegmentCard(seg.name, seg.count, EXTRA_SEGMENTS[topic]?.firstOrNull { it.first == seg.name }?.second ?: icon))
                 }
                 if (layout.regular.isNotEmpty()) add(ListRow.Label("${layout.regular.size} টি প্রশ্ন", "regular"))
                 layout.regular.forEachIndexed { i, it -> add(ListRow.Card(it, i + 1)) }
+            } else if (nested && subName == null) {
+                // The segment's topics: the fixed list first (shown even while empty), then any other topic.
+                val inSeg = all.filter { it.segment == segName && flags[it.uid]?.nailed != true }
+                val fixed = EXTRA_TOPICS[topic].orEmpty()
+                val names = fixed.map { it.first } + inSeg.map { it.subsegment ?: OTHER_TOPIC }.distinct().filter { n -> fixed.none { it.first == n } }
+                names.forEach { n ->
+                    add(ListRow.SegmentCard(n, inSeg.count { (it.subsegment ?: OTHER_TOPIC) == n }, fixed.firstOrNull { it.first == n }?.second, "$segName$SUB_SEP$n"))
+                }
+            } else if (nested) {
+                // One topic: written answers keep their importance headings (`priority`).
+                visible.groupBy { it.data.optString("priority").takeIf { p -> p.isNotEmpty() } }.forEach { (pr, items) ->
+                    pr?.let { add(ListRow.Label(it, "pr-$it")) }
+                    items.forEachIndexed { i, it -> add(ListRow.Card(it, i + 1)) }
+                }
             } else {
                 layout.segments.forEach { seg -> seg.subgroups.forEach { sub ->
                     sub.name?.let { add(ListRow.Label(it, "sub-$it")) }
@@ -162,7 +196,8 @@ fun ReaderScreen(
     val scope = rememberCoroutineScope()
     LaunchedEffect(focus, all) {
         val target = all.firstOrNull { it.uid == focus } ?: return@LaunchedEffect
-        if (segment == null && target.segment != null) { onFocusSegment(target.segment!!); return@LaunchedEffect }
+        val home = target.segment?.let { if (nested) "$it$SUB_SEP${target.subsegment ?: OTHER_TOPIC}" else it }
+        if (home != null && segment != home) { onFocusSegment(home); return@LaunchedEffect }
         if (focus !in open) open = open + focus!!
     }
     LaunchedEffect(focus, rows) {
@@ -191,7 +226,7 @@ fun ReaderScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             SlateTopBar(
-                title = { BarTitle(segment ?: name, style = MaterialTheme.typography.titleLarge) },
+                title = { BarTitle(subName ?: segName ?: name, style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
                 actions = {
                     if (short) IconButton(onClick = { cover = !cover }) {
@@ -228,7 +263,7 @@ fun ReaderScreen(
                         filter == ReaderFilter.IMPORTANT -> "কোনো Important প্রশ্ন নেই।"
                         filter == ReaderFilter.WEAK -> "কোনো Weak প্রশ্ন নেই।"
                         tokens.isNotEmpty() -> "কিছু পাওয়া যায়নি।"
-                        all.isNotEmpty() -> "সব প্রশ্ন nailed! 🎉"
+                        scopedCount > 0 -> "সব প্রশ্ন nailed! 🎉"
                         else -> "এই topic-এ এখনো কোনো প্রশ্ন নেই।"
                     },
                     Modifier.padding(24.dp), style = MaterialTheme.typography.bodyLarge,
@@ -239,7 +274,7 @@ fun ReaderScreen(
                     // A segment: the card look of the topic rows, with a tinted folder coin to mark it as a group.
                     is ListRow.SegmentCard -> Row(
                         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(p.surface)
-                            .border(1.dp, p.outline, MaterialTheme.shapes.large).clickable { onSegment(r.name) }.padding(horizontal = 14.dp, vertical = 12.dp),
+                            .border(1.dp, p.outline, MaterialTheme.shapes.large).clickable { onSegment(r.key) }.padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Box(Modifier.size(38.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.primary.copy(alpha = .14f)), contentAlignment = Alignment.Center) {
@@ -288,7 +323,7 @@ fun ReaderScreen(
     }
 }
 
-private fun ListRow.lazyKey(): Any = when (this) { is ListRow.SegmentCard -> "seg-$name"; is ListRow.Label -> "label-$key"; is ListRow.Card -> item.id }
+private fun ListRow.lazyKey(): Any = when (this) { is ListRow.SegmentCard -> "seg-$key"; is ListRow.Label -> "label-$key"; is ListRow.Card -> item.id }
 
 /** A segment's coin icon: the payload's `segmentIcon` (the web's lucide name) mapped to Material, else a folder. */
 private fun segmentIcon(name: String?) = when (name) {
@@ -302,5 +337,33 @@ private fun segmentIcon(name: String?) = when (name) {
     "Handshake" -> Icons.Filled.Handshake
     "Trophy" -> Icons.Filled.EmojiEvents
     "CalendarDays" -> Icons.Filled.CalendarMonth
+    "ListChecks" -> Icons.Filled.Checklist
+    "PenLine" -> Icons.Filled.EditNote
+    "Code" -> Icons.Filled.Code
+    "Landmark" -> Icons.Filled.AccountBalance
+    "CreditCard" -> Icons.Filled.CreditCard
+    "Coins" -> Icons.Filled.MonetizationOn
+    "ShieldCheck" -> Icons.Filled.Security
+    "Database" -> Icons.Filled.Storage
+    "Server" -> Icons.Filled.Dns
+    "Network" -> Icons.Filled.Hub
+    "Lock" -> Icons.Filled.Lock
     else -> Icons.Filled.Folder
 }
+
+private const val SUB_SEP = " › "
+private const val OTHER_TOPIC = "অন্যান্য"
+
+/**
+ * Fixed tile order for Extra categories browsed by sub-group — mirrors the web's src/data/extra/layout.js. Names match
+ * the payload's `segment` / `subsegment`; a listed topic shows even before it has questions. Icons are lucide names.
+ */
+private val EXTRA_SEGMENTS = mapOf("bb_ad" to listOf("MCQ" to "ListChecks", "Written" to "PenLine"))
+private val EXTRA_TOPICS = mapOf(
+    "bb_ad" to listOf(
+        "Web Programming" to "Code", "Web Technology" to "Globe", "Fintech" to "Landmark", "Payment Systems" to "CreditCard",
+        "CBDC" to "Coins", "Secure Programming" to "ShieldCheck", "Big Data" to "Database",
+        "Client Server Architecture" to "Server", "Internet" to "Network", "Emerging Technologies" to "Rocket",
+        "Data Security" to "Lock",
+    ),
+)
