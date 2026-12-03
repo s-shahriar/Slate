@@ -2,6 +2,17 @@ package com.syed.slate.ui.screen
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Factory
+import androidx.compose.material.icons.filled.Handshake
+import androidx.compose.material.icons.filled.HowToVote
+import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.RocketLaunch
+import androidx.compose.material.icons.filled.Smartphone
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import com.syed.slate.ui.quiz.StudyCard
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -69,7 +80,7 @@ import com.syed.slate.ui.theme.LocalPalette
 private enum class ReaderFilter(val label: String) { ALL("সব"), IMPORTANT("Important"), WEAK("Weak") }
 
 private sealed interface ListRow {
-    data class SegmentCard(val name: String, val count: Int) : ListRow
+    data class SegmentCard(val name: String, val count: Int, val icon: String? = null) : ListRow
     data class Label(val text: String, val key: String) : ListRow
     data class Card(val item: Item, val number: Int) : ListRow
 }
@@ -128,7 +139,10 @@ fun ReaderScreen(
         val layout = LongForm.layout(visible)
         buildList {
             if (segment == null) {
-                layout.segments.forEach { add(ListRow.SegmentCard(it.name, it.count)) }
+                layout.segments.forEach { seg ->
+                    val icon = seg.subgroups.firstOrNull()?.items?.firstOrNull()?.data?.optString("segmentIcon")?.takeIf { it.isNotEmpty() }
+                    add(ListRow.SegmentCard(seg.name, seg.count, icon))
+                }
                 if (layout.regular.isNotEmpty()) add(ListRow.Label("${layout.regular.size} টি প্রশ্ন", "regular"))
                 layout.regular.forEachIndexed { i, it -> add(ListRow.Card(it, i + 1)) }
             } else {
@@ -229,14 +243,19 @@ fun ReaderScreen(
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Box(Modifier.size(38.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.primary.copy(alpha = .14f)), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.Folder, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                            Icon(segmentIcon(r.icon), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
                         }
                         Text(r.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                         Text("${r.count}", style = MaterialTheme.typography.labelLarge, color = p.text3)
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = p.text3)
                     }
                     is ListRow.Label -> Text(r.text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
-                    is ListRow.Card -> LongCard(
+                    // An MCQ-type Extra item (GK: options + correct_answer): the MCQ module's study card, so it is
+                    // answered by tapping an option, with Nail / Important / Weak / Note / Delete as in MCQ.
+                    is ListRow.Card -> if (r.item.isQuizzable) StudyCard(
+                        module = id, item = r.item, flag = flags[r.item.uid] ?: Flag(), progress = m.progress,
+                        number = r.number, highlighted = r.item.uid == focus,
+                    ) else LongCard(
                         item = r.item, number = r.number, open = r.item.uid in open || r.item.id in open,
                         flag = flags[r.item.uid] ?: Flag(), progress = m.progress,
                         onToggle = {
@@ -270,3 +289,18 @@ fun ReaderScreen(
 }
 
 private fun ListRow.lazyKey(): Any = when (this) { is ListRow.SegmentCard -> "seg-$name"; is ListRow.Label -> "label-$key"; is ListRow.Card -> item.id }
+
+/** A segment's coin icon: the payload's `segmentIcon` (the web's lucide name) mapped to Material, else a folder. */
+private fun segmentIcon(name: String?) = when (name) {
+    "TrendingUp" -> Icons.AutoMirrored.Filled.TrendingUp
+    "Vote" -> Icons.Filled.HowToVote
+    "Factory" -> Icons.Filled.Factory
+    "Smartphone" -> Icons.Filled.Smartphone
+    "BrainCircuit" -> Icons.Filled.Psychology
+    "Rocket" -> Icons.Filled.RocketLaunch
+    "Globe" -> Icons.Filled.Public
+    "Handshake" -> Icons.Filled.Handshake
+    "Trophy" -> Icons.Filled.EmojiEvents
+    "CalendarDays" -> Icons.Filled.CalendarMonth
+    else -> Icons.Filled.Folder
+}
