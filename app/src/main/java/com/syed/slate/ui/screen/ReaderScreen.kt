@@ -361,9 +361,8 @@ private const val OTHER_TOPIC = "অন্যান্য"
 private val EXTRA_SEGMENTS = mapOf("bb_ad" to listOf("MCQ" to "ListChecks", "Written" to "PenLine"))
 private val EXTRA_TOPICS = mapOf(
     "bb_ad" to listOf(
-        "Web Programming" to "Code", "Web Technology" to "Globe", "Fintech" to "Landmark", "Payment Systems" to "CreditCard",
-        "CBDC" to "Coins", "Secure Programming" to "ShieldCheck", "Big Data" to "Database",
-        "Client Server Architecture" to "Server", "Internet" to "Network", "Emerging Technologies" to "Rocket",
-        "Data Security" to "Lock",
+        "Client Server Architecture & Web Programming" to "Server", "Secure Programming" to "ShieldCheck",
+        "Internet & Web Technology" to "Globe", "Emerging Technologies" to "Rocket", "Fintech" to "Landmark",
+        "Payment Systems" to "CreditCard", "Big Data" to "Database", "Data Security" to "Lock", "CBDC" to "Coins",
     ),
 )
