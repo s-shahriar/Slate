@@ -39,6 +39,7 @@ import com.syed.slate.ui.component.LocalTrash
 import com.syed.slate.content.PoolSet
 import com.syed.slate.ui.screen.ExamConfigScreen
 import com.syed.slate.ui.screen.ExamRunScreen
+import com.syed.slate.ui.screen.ExtraExamConfigScreen
 import com.syed.slate.ui.screen.AdminScreen
 import com.syed.slate.ui.screen.BinScreen
 import com.syed.slate.ui.screen.EquationImportantScreen
@@ -213,6 +214,9 @@ fun SlateNav(vm: SlateViewModel, dark: Boolean, activity: Activity) {
                     onBack = { nav.popBackStack() },
                     onSegment = { seg -> nav.navigate("read/${id.key}/$g/$t?segment=${Uri.encode(seg)}") },
                     onSaved = { kind, seg -> nav.navigate("saved/${id.key}/${kind.key}/$g?t=${Uri.encode(t)}&seg=${Uri.encode(seg ?: "")}") },
+                    onExam = { seg, pick -> nav.navigate("examx/${id.key}/$t?seg=${Uri.encode(seg ?: "")}&pick=${Uri.encode(pick ?: "")}") },
+                    // A sibling topic from the topic switcher: in place, so Back still returns to the list page.
+                    onSwitchSegment = { seg -> nav.replace("read/${id.key}/$g/$t?segment=${Uri.encode(seg)}") },
                     // From a search hit: replace this page with the segment page that holds the question.
                     onSwitchTopic = { nt -> nav.replace("read/${id.key}/$g/$nt") },
                     onFocusSegment = { seg ->
@@ -267,6 +271,26 @@ fun SlateNav(vm: SlateViewModel, dark: Boolean, activity: Activity) {
         composable("examrun/{m}") { e ->
             val id = e.module()
             Themed(id.scope(), id) { ExamRunScreen(vm, onBack = { nav.popBackStack() }, onHome = { nav.toModuleHome(id) }) }
+        }
+        // Exam over one Extra MCQ list (GK, BB AD MCQ); its run's Home goes back to the list page it was opened from.
+        composable(
+            "examx/{m}/{t}?seg={seg}&pick={pick}",
+            listOf(
+                navArgument("seg") { type = NavType.StringType; nullable = true; defaultValue = null },
+                navArgument("pick") { type = NavType.StringType; nullable = true; defaultValue = null },
+            ),
+        ) { e ->
+            val id = e.module()
+            Themed(id.scope(), id) {
+                ExtraExamConfigScreen(
+                    vm, id, e.arg("t"), e.arguments!!.getString("seg")?.ifEmpty { null }, e.arguments!!.getString("pick")?.ifEmpty { null },
+                    onBack = { nav.popBackStack() }, onStart = { nav.navigate("examrunx/${id.key}") },
+                )
+            }
+        }
+        composable("examrunx/{m}") { e ->
+            val id = e.module()
+            Themed(id.scope(), id) { ExamRunScreen(vm, onBack = { nav.popBackStack() }, onHome = { nav.popBackStack("examx/{m}/{t}?seg={seg}&pick={pick}", inclusive = true) }) }
         }
         composable(
             "saved/{m}/{kind}/{g}?t={t}&seg={seg}",

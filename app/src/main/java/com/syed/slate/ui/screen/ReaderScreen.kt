@@ -1,8 +1,11 @@
 package com.syed.slate.ui.screen
 
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Checklist
@@ -110,6 +113,8 @@ fun ReaderScreen(
     vm: SlateViewModel, id: ModuleId, group: String, topic: String, segment: String?, focus: String?,
     onBack: () -> Unit, onSegment: (String) -> Unit, onFocusSegment: (String) -> Unit, onSwitchTopic: (String) -> Unit = {},
     onSaved: (kind: PoolSet, segment: String?) -> Unit = { _, _ -> },
+    onExam: (segment: String?, pick: String?) -> Unit = { _, _ -> },
+    onSwitchSegment: (String) -> Unit = {},
 ) {
     val m = vm.module(id)
     val state by m.content.state.collectAsState()
@@ -119,13 +124,6 @@ fun ReaderScreen(
     val name = content?.groups?.firstOrNull { it.key == group }?.topics?.firstOrNull { it.slug == topic }?.name ?: TopicCatalog.prettify(topic)
     val all = remember(content, group, topic) { content?.items(group, topic).orEmpty() }
     var switcher by remember { mutableStateOf(false) }
-    if (switcher && content != null) {
-        val g = content.groups.firstOrNull { it.key == group }
-        com.syed.slate.ui.component.TopicSwitcherSheet(
-            g?.title ?: "Categories", g?.topics.orEmpty().map { com.syed.slate.ui.component.SwitchEntry(it.slug, it.name, it.count) }, topic,
-            onTopic = { switcher = false; onSwitchTopic(it) }, onDismiss = { switcher = false },
-        )
-    }
 
     var filter by rememberSaveable { mutableStateOf(ReaderFilter.ALL) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -143,6 +141,26 @@ fun ReaderScreen(
     val subName = segment?.takeIf { nested && SUB_SEP in it }?.substringAfter(SUB_SEP)
     val inScope: (Item) -> Boolean = { segment == null || (it.segment == segName && (subName == null || (it.subsegment ?: OTHER_TOPIC) == subName)) }
     val scopedCount = remember(all, segment) { all.count(inScope) }
+
+    // One topic of an MCQ list (a GK group, or a BB AD segment's topic): its switcher lists the sibling topics, not
+    // the Extra categories, and it gets an Exam button (web parity: ExtraMcqGroups).
+    val topicPage = if (nested) subName != null else group == "extra" && segment != null && all.isNotEmpty() && all.all { it.isQuizzable }
+    if (switcher && content != null) {
+        if (topicPage) {
+            val siblings = extraTiles(all, topic, if (nested) segName else null)
+            com.syed.slate.ui.component.TopicSwitcherSheet(
+                "Topics", siblings.map { (n, its) -> com.syed.slate.ui.component.SwitchEntry(n, n, its.size) }, subName ?: segName ?: "",
+                onTopic = { n -> switcher = false; onSwitchSegment(if (nested) "$segName$SUB_SEP$n" else n) }, onDismiss = { switcher = false },
+            )
+        } else {
+            val g = content.groups.firstOrNull { it.key == group }
+            com.syed.slate.ui.component.TopicSwitcherSheet(
+                g?.title ?: "Categories", g?.topics.orEmpty().map { com.syed.slate.ui.component.SwitchEntry(it.slug, it.name, it.count) }, topic,
+                onTopic = { switcher = false; onSwitchTopic(it) }, onDismiss = { switcher = false },
+            )
+        }
+    }
+    val topicQuizzable = topicPage && all.any { inScope(it) && it.isQuizzable }
 
     // Counts and filters are scoped to the segment page when one is open.
     val notNailed = remember(all, flags, segment) { all.filter { flags[it.uid]?.nailed != true && inScope(it) } }
@@ -252,13 +270,26 @@ fun ReaderScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     com.syed.slate.ui.component.SlateSearchField(query, { query = it }, "Search in this topic")
                     // সব / Important / Weak as the app's dropdown (like Study), not a chip row.
-                    com.syed.slate.ui.component.SlateDropdown(
-                        listOf(
-                            com.syed.slate.ui.component.DropOption(ReaderFilter.ALL, ReaderFilter.ALL.label, notNailed.size),
-                            com.syed.slate.ui.component.DropOption(ReaderFilter.IMPORTANT, ReaderFilter.IMPORTANT.label, importantCount),
-                            com.syed.slate.ui.component.DropOption(ReaderFilter.WEAK, ReaderFilter.WEAK.label, weakCount),
-                        ), filter, { filter = it },
-                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) {
+                            com.syed.slate.ui.component.SlateDropdown(
+                                listOf(
+                                    com.syed.slate.ui.component.DropOption(ReaderFilter.ALL, ReaderFilter.ALL.label, notNailed.size),
+                                    com.syed.slate.ui.component.DropOption(ReaderFilter.IMPORTANT, ReaderFilter.IMPORTANT.label, importantCount),
+                                    com.syed.slate.ui.component.DropOption(ReaderFilter.WEAK, ReaderFilter.WEAK.label, weakCount),
+                                ), filter, { filter = it },
+                            )
+                        }
+                        // Exam over this list, this topic preselected.
+                        if (topicQuizzable) androidx.compose.material3.OutlinedButton(
+                            onClick = { onExam(if (nested) segName else null, subName ?: segName) },
+                            shape = MaterialTheme.shapes.medium,
+                        ) {
+                            Icon(Icons.Filled.Timer, null, Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Exam")
+                        }
+                    }
                 }
             }
             // A list of groups (GK) or of a BB AD segment's topics: Nailed It / Important across all of them, like a
@@ -270,6 +301,8 @@ fun ReaderScreen(
                 val imp = scoped.filter { flags[it.uid]?.important == true }
                 val weakN = imp.count { flags[it.uid]?.weak == true }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // Exam over this list's MCQs only (GK groups, BB AD MCQ topics) — not on a written list.
+                    if (scoped.any { it.isQuizzable }) SavedTile(Icons.Filled.Timer, "Exam", null, MaterialTheme.colorScheme.primary, Modifier.weight(1f), value = "Start") { onExam(if (nested) segName else null, null) }
                     SavedTile(Icons.Filled.Star, "Nailed It", nailedN, p.ok, Modifier.weight(1f)) { onSaved(PoolSet.NAILED, segName) }
                     SavedTile(Icons.Filled.Bookmark, if (weakN > 0) "Important · $weakN weak" else "Important", imp.size, p.imp, Modifier.weight(1f)) { onSaved(PoolSet.IMPORTANT, segName) }
                 }
@@ -369,15 +402,15 @@ private fun segmentIcon(name: String?) = when (name) {
     else -> Icons.Filled.Folder
 }
 
-private const val SUB_SEP = " › "
-private const val OTHER_TOPIC = "অন্যান্য"
+internal const val SUB_SEP = " › "
+internal const val OTHER_TOPIC = "অন্যান্য"
 
 /**
  * Fixed tile order for Extra categories browsed by sub-group — mirrors the web's src/data/extra/layout.js. Names match
  * the payload's `segment` / `subsegment`; a listed topic shows even before it has questions. Icons are lucide names.
  */
 private val EXTRA_SEGMENTS = mapOf("bb_ad" to listOf("MCQ" to "ListChecks", "Written" to "PenLine"))
-private val EXTRA_TOPICS = mapOf(
+internal val EXTRA_TOPICS = mapOf(
     "bb_ad" to listOf(
         "Client Server Architecture & Web Programming" to "Server", "Secure Programming" to "ShieldCheck",
         "Internet & Web Technology" to "Globe", "Emerging Technologies" to "Rocket", "Fintech" to "Landmark",
@@ -385,3 +418,18 @@ private val EXTRA_TOPICS = mapOf(
         "Virtualization" to "Layers",
     ),
 )
+
+/**
+ * The tiles of one Extra MCQ list level, each with its items: a flat category's groups (GK, by `segment`), or — when
+ * [segment] is given — that segment's topics (BB AD, by `subsegment`, the fixed order first). Shared by the topic
+ * switcher and the Extra exam, so both list the same topics in the same order as the list page.
+ */
+internal fun extraTiles(all: List<Item>, topic: String, segment: String?): List<Pair<String, List<Item>>> =
+    if (segment == null) {
+        LongForm.layout(all).segments.map { seg -> seg.name to all.filter { it.segment == seg.name } }
+    } else {
+        val inSeg = all.filter { it.segment == segment }
+        val fixed = EXTRA_TOPICS[topic].orEmpty().map { it.first }
+        val names = fixed + inSeg.map { it.subsegment ?: OTHER_TOPIC }.distinct().filter { it !in fixed }
+        names.map { n -> n to inSeg.filter { (it.subsegment ?: OTHER_TOPIC) == n } }
+    }

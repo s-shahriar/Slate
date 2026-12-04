@@ -193,6 +193,86 @@ fun ExamConfigScreen(vm: SlateViewModel, id: ModuleId, initialGroup: String?, on
 }
 
 /**
+ * Exam over one Extra MCQ list — GK's groups, or a BB AD segment's topics ([segment]) — and nothing else (web parity:
+ * ExtraExamScreen). [pick] preselects one topic (opened from that topic's page); the dropdown still offers All topics,
+ * Important, Weak and every other topic of the list.
+ */
+@Composable
+fun ExtraExamConfigScreen(vm: SlateViewModel, id: ModuleId, topic: String, segment: String?, pick: String?, onBack: () -> Unit, onStart: () -> Unit) {
+    val m = vm.module(id)
+    val state by m.content.state.collectAsState()
+    val flags by m.progress.flags.collectAsState()
+    val p = LocalPalette.current
+    val content = (state as? ContentState.Ready)?.content
+    val all = remember(content, topic) { content?.items("extra", topic).orEmpty() }
+    val tiles = remember(all, segment) {
+        extraTiles(all, topic, segment).map { (n, its) -> n to its.filter { it.isQuizzable } }.filter { it.second.isNotEmpty() }
+    }
+    val catName = content?.groups?.firstOrNull { it.key == "extra" }?.topics?.firstOrNull { it.slug == topic }?.name ?: TopicCatalog.prettify(topic)
+    var choice by rememberSaveable { mutableStateOf(pick?.takeIf { pk -> tiles.any { it.first == pk } }?.let { "topic:$it" } ?: "all") }
+    var count by rememberSaveable { mutableIntStateOf(10) }
+
+    val scopeItems = remember(tiles) { tiles.flatMap { it.second } }
+    val set = when (choice) { "important" -> PoolSet.IMPORTANT; "weak" -> PoolSet.WEAK; else -> PoolSet.ALL }
+    val items = remember(tiles, choice, scopeItems) {
+        if (choice.startsWith("topic:")) tiles.firstOrNull { it.first == choice.removePrefix("topic:") }?.second.orEmpty() else scopeItems
+    }
+    val pool = remember(items, flags, set) { QuizPool.build(items, flags, set) }
+    val counts = remember(scopeItems, flags) { QuizPool.counts(scopeItems, flags) }
+    val maxCount = pool.size
+    val safeCount = if (maxCount == 0) 0 else count.coerceIn(1, maxCount)
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            SlateTopBar(
+                title = { BarTitle("Exam — $catName${segment?.let { " $it" } ?: ""}", style = MaterialTheme.typography.titleLarge) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            )
+        },
+    ) { pad ->
+        if (content == null) return@Scaffold
+        Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).imePadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(
+                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(p.surface)
+                    .border(1.dp, p.outline, MaterialTheme.shapes.large).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                Dropdown(
+                    "Topic",
+                    buildList {
+                        add("all" to "All topics (${counts.getValue(PoolSet.ALL)} Q)")
+                        add("important" to "Important Questions (${counts.getValue(PoolSet.IMPORTANT)} Q)")
+                        add("weak" to "Weak Questions (${counts.getValue(PoolSet.WEAK)} Q)")
+                        tiles.forEach { (n, its) -> add("topic:$n" to "$n (${its.size})") }
+                    },
+                    choice,
+                ) { choice = it }
+                QuestionCount(safeCount, maxCount) { count = it }
+            }
+            Button(
+                onClick = {
+                    val label = when {
+                        choice == "important" -> "Important Questions"
+                        choice == "weak" -> "Weak Questions"
+                        choice.startsWith("topic:") -> choice.removePrefix("topic:")
+                        else -> segment ?: catName
+                    }
+                    vm.exam = ExamSpec(id, pool.take(safeCount), label)
+                    onStart()
+                },
+                Modifier.fillMaxWidth().height(52.dp), enabled = maxCount > 0,
+            ) {
+                Icon(Icons.Filled.Bolt, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Start Exam — $safeCount Questions", style = MaterialTheme.typography.titleMedium)
+            }
+        }
+    }
+}
+
+/**
  * The web's "Number of Questions" field: a label row with the pool size at its end, then a centred row of equal
  * 44 dp steppers (−5 · − · count · + · +5). The count itself is a text field — type 611 instead of tapping +5 a
  * hundred times. It is free text while it has focus (so clearing it does not snap to 1 under your thumb); the parent
