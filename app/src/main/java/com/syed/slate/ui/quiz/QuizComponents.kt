@@ -1,5 +1,6 @@
 package com.syed.slate.ui.quiz
 
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -103,9 +104,11 @@ fun OptionRow(module: ModuleId, letter: String, text: String, state: OptState, e
     val coin by androidx.compose.animation.animateColorAsState(
         when (state) { OptState.CORRECT -> p.ok; OptState.WRONG -> p.bad; else -> p.elevated }, com.syed.slate.ui.component.Motion.fast(), label = "optCoin",
     )
-    val fade by androidx.compose.animation.core.animateFloatAsState(if (state == OptState.DIM) .55f else 1f, com.syed.slate.ui.component.Motion.fast(), label = "optAlpha")
+    // Not animated on purpose: an animated alpha could stay stuck at .55 after an answer was hidden (লুকাও) or reset,
+    // leaving random options washed out on an unanswered card. The dimming now always equals the current state.
+    val fade = if (state == OptState.DIM) .55f else 1f
     Row(
-        Modifier.fillMaxWidth().alpha(fade)
+        Modifier.fillMaxWidth().graphicsLayer { alpha = fade }
             .clip(MaterialTheme.shapes.medium).background(bg).border(BorderStroke(1.5.dp, border), MaterialTheme.shapes.medium)
             .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),

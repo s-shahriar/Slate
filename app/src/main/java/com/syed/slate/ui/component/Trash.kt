@@ -17,7 +17,7 @@ fun ConfirmTrashDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         title = { Text("Move to recycle bin?") },
         text = { Text("It disappears from the lists. You can restore it from the module's recycle bin.") },
-        confirmButton = { Button(onClick = onConfirm) { Text("Move") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { com.syed.slate.ui.component.HandDialogButtons(dismiss = { TextButton(onClick = onDismiss) { Text("Cancel") } }, confirm = { Button(onClick = onConfirm) { Text("Move") } }) },
+        dismissButton = {},
     )
 }

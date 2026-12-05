@@ -1,5 +1,6 @@
 package com.syed.slate.ui.screen
 
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -320,6 +321,16 @@ private fun QuestionCount(value: Int, max: Int, onChange: (Int) -> Unit) {
             )
             StepChip(value < max, { step(1) }) { Icon(Icons.Filled.Add, "More", Modifier.size(18.dp), tint = p.text2) }
             StepChip(value < max, { step(5) }) { Text("+5", style = MaterialTheme.typography.labelLarge, color = p.text2) }
+        }
+        // Take every question the current topic / pool selection offers, in one tap.
+        val all = max > 0 && value >= max
+        Box(
+            Modifier.fillMaxWidth().clip(CircleShape).background(if (all) primary.copy(alpha = .14f) else Color.Transparent)
+                .border(1.5.dp, if (all) primary else p.outline, CircleShape)
+                .clickable(enabled = max > 0) { focus.clearFocus(); onChange(max) }.padding(vertical = 10.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("সব প্রশ্ন — $max", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = if (all) primary else p.text2)
         }
     }
 }

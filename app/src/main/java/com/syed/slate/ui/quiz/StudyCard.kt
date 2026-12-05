@@ -112,8 +112,13 @@ fun StudyCard(
         if (revealed) {
             // One toggle at a time: "show" while the explanation is folded, "hide" once it is open (hide also
             // clears the pick, as the web's Hide does). Cards without an explanation only offer hide.
-            if (expl != null && !explOpen) TextButton(onClick = { explOpen = true }) { Text("ব্যাখ্যা দেখাও") }
-            else TextButton(onClick = hide) { Text("লুকাও") }
+            // On the thumb's side, in line with the action buttons below it (mirrors with the hand setting).
+            com.syed.slate.ui.component.HandMirror {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    if (expl != null && !explOpen) TextButton(onClick = { explOpen = true }) { Text("ব্যাখ্যা দেখাও") }
+                    else TextButton(onClick = hide) { Text("লুকাও") }
+                }
+            }
         }
         item.uid?.let { uid ->
             // LiveMCQ: topic / sub-topic; ICT MCQ: category (owner only, see CategoryEdit).

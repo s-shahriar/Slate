@@ -246,8 +246,8 @@ private fun ModuleCard(vm: SlateViewModel, activity: Activity, id: ModuleId) {
         onDismissRequest = { confirmRemove = false },
         title = { Text("Remove ${id.title}'s offline copy?") },
         text = { Text("The questions are deleted from this phone until you download them again. Your flags and notes are kept.") },
-        confirmButton = { TextButton(onClick = { confirmRemove = false; vm.clearContent(id) }) { Text("Remove") } },
-        dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text("Cancel") } },
+        confirmButton = { com.syed.slate.ui.component.HandDialogButtons(dismiss = { TextButton(onClick = { confirmRemove = false }) { Text("Cancel") } }, confirm = { TextButton(onClick = { confirmRemove = false; vm.clearContent(id) }) { Text("Remove") } }) },
+        dismissButton = {},
     )
 }
 

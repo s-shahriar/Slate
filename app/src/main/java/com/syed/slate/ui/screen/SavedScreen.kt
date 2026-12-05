@@ -158,7 +158,9 @@ fun SavedScreen(
             val first = page.coerceAtMost(pages - 1) * PAGE
             itemsIndexed(shownItems.drop(first).take(PAGE), key = { _, item -> item.id }) { i, item ->
                 val label = nameOf(keyOf(item))
-                if (LongForm.isLongForm(item)) {
+                // An Extra MCQ (BB AD IT Prep › MCQ / GK) is drawn as an MCQ card with its options, like the web's
+                // ExtraSavedScreen; only a real long-form item (no options) gets the collapsible long card.
+                if (LongForm.isLongForm(item) && !item.isQuizzable) {
                     val key = item.uid ?: item.id
                     LongCard(item, null, key in openCards, item.uid?.let(flags::get) ?: Flag(), m.progress,
                         onToggle = { openCards = if (key in openCards) openCards - key else openCards + key }, topicLabel = label, cover = cover)
@@ -179,15 +181,15 @@ fun SavedScreen(
                 Text(if (kind == PoolSet.NAILED) "They go back into the topic's সব list; only the Nailed mark is removed."
                 else "They stay in the topic; only the Important and Weak marks are removed.")
             },
-            confirmButton = {
+            confirmButton = { com.syed.slate.ui.component.HandDialogButtons(dismiss = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } }, confirm = {
                 Button(onClick = {
                     clearing.forEach { item ->
                         item.uid?.let { uid -> m.progress.update(uid) { f -> if (kind == PoolSet.NAILED) f.copy(nailed = false) else f.copy(important = false, weak = false) } }
                     }
                     confirmClear = false
                 }) { Text(if (kind == PoolSet.NAILED) "Un-nail" else "Remove") }
-            },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
+            }) },
+            dismissButton = {},
         )
     }
 }

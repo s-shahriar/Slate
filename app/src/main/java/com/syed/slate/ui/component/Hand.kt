@@ -1,5 +1,6 @@
 package com.syed.slate.ui.component
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material.icons.Icons
@@ -126,4 +127,20 @@ fun BarTitle(
             }
         },
     )
+}
+
+/**
+ * A dialog's two buttons on the thumb's side: right-hand = Cancel · Confirm at the right edge (Material's place);
+ * left-hand = mirrored to the left edge, so the confirming tap is nearest the thumb. Use as an AlertDialog's
+ * confirmButton with an empty dismissButton.
+ */
+@Composable
+fun HandDialogButtons(dismiss: @Composable () -> Unit, confirm: @Composable () -> Unit) {
+    HandMirror {
+        androidx.compose.foundation.layout.Row(
+            androidx.compose.ui.Modifier.fillMaxWidth(),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp, androidx.compose.ui.Alignment.End),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) { dismiss(); confirm() }
+    }
 }
