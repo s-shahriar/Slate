@@ -262,7 +262,10 @@ private fun ModuleBody(id: ModuleId, content: ModuleContent, flags: Map<String, 
     val inSql = id == ModuleId.ICT && section == SQL
     val app = LocalContext.current.applicationContext as SlateApp
     val blobVer by app.module(ModuleId.ICT).blobs.version.collectAsState()
-    val equationTopics = remember(blobVer) { FormulaIndex.equationTopics(app.module(ModuleId.ICT).blobs).map { it.first } }
+    val equationPages = remember(blobVer) { FormulaIndex.equationTopics(app.module(ModuleId.ICT).blobs) }
+    val equationTopics = remember(equationPages) { equationPages.map { it.first } }
+    // Live group uids, so a star on a since-deleted group never inflates the Important count (the web intersects the same way).
+    val equationLiveUids = remember(equationPages) { equationPages.flatMap { equationGroupUids(it.second) }.toSet() }
     val sqlTopics = remember(blobVer) { SqlLabIndex.topics(app.module(ModuleId.ICT).blobs) }
     // SQL Lab Important: the web's flag on uidFor('sql', '<topic> / <lesson id>'), the uid its note and preferred version use.
     val sqlImportant = remember(sqlTopics, flags) {
@@ -397,7 +400,7 @@ private fun ModuleBody(id: ModuleId, content: ModuleContent, flags: Map<String, 
             // Every starred group across the topics, like the web's Important card on the Equation tab.
             item(key = "equation-actions") {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    val saved = flags.count { it.key.startsWith("equation:") && it.value.important }
+                    val saved = flags.count { it.key in equationLiveUids && it.value.important }
                     SavedTile(Icons.Filled.Bookmark, "Important", saved, p.imp, Modifier.weight(1f)) { nav.onEquationImportant() }
                 }
             }

@@ -152,9 +152,7 @@ private fun MathFormulasContent(
                     if (coverable) IconButton(onClick = { cover = !cover; vm.setBoolPref("mf-cover", cover) }) {
                         Icon(if (cover) Icons.Filled.Visibility else Icons.Filled.VisibilityOff, if (cover) "Show formulas" else "Cover formulas")
                     }
-                    IconButton(onClick = { importantOnly = !importantOnly }) {
-                        Icon(if (importantOnly) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder, "Important only", tint = if (importantOnly) p.imp else LocalContentColorFallback())
-                    }
+                    ImportantOnlyButton(importantOnly, important.size) { importantOnly = !importantOnly }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
@@ -191,6 +189,20 @@ private fun MathFormulasContent(
                     Text("যেকোনো কার্ডের কোণায় ⭐ বাটনে ক্লিক করে Important করুন।", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, color = p.text3)
                 }
             }
+        }
+    }
+}
+
+/** The top bar's "Important only" toggle, with the page's starred count on it like the web's bookmark badge. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ImportantOnlyButton(on: Boolean, count: Int, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    IconButton(onClick = onClick) {
+        androidx.compose.material3.BadgedBox(badge = {
+            if (count > 0) androidx.compose.material3.Badge(containerColor = p.imp, contentColor = Color.White) { Text("$count") }
+        }) {
+            Icon(if (on) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder, "Important only", tint = if (on) p.imp else LocalContentColorFallback())
         }
     }
 }
@@ -242,9 +254,7 @@ private fun EquationContent(vm: SlateViewModel, topic: EquationTopic, html: Stri
                     IconButton(onClick = { cover = !cover; vm.setBoolPref("ict-eq-cover", cover) }) {
                         Icon(if (cover) Icons.Filled.Visibility else Icons.Filled.VisibilityOff, if (cover) "Show equations" else "Cover equations")
                     }
-                    IconButton(onClick = { importantOnly = !importantOnly }) {
-                        Icon(if (importantOnly) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder, "Important only", tint = if (importantOnly) p.imp else LocalContentColorFallback())
-                    }
+                    ImportantOnlyButton(importantOnly, important.size) { importantOnly = !importantOnly }
                     com.syed.slate.ui.component.TopicSwitchButton { switcher = true }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
