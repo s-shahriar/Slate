@@ -242,8 +242,11 @@ fun HText(
     val annotated = remember(text, base, shown, dark, markLift) {
         buildAnnotatedString {
             append(base ?: AnnotatedString(text))
-            shown.forEach { (s, e, b) -> addStyle(SpanStyle(background = (if (dark) Highlights.dark(b.color) else Highlights.light(b.color)).fill), s, e) }
-            if (markLift != null && base != null) base.spanStyles.filter { it.item.color == markLift.first }.forEach { sp ->
+            shown.forEach { (s, e, b) ->
+                val hc = if (dark) Highlights.dark(b.color) else Highlights.light(b.color)
+                addStyle(SpanStyle(background = hc.fill, color = hc.ink ?: androidx.compose.ui.graphics.Color.Unspecified), s, e)
+            }
+            if (markLift != null && base != null && !dark) base.spanStyles.filter { it.item.color == markLift.first }.forEach { sp ->
                 shown.forEach { (s, e, _) ->
                     val from = maxOf(s, sp.start); val to = minOf(e, sp.end)
                     if (to > from) addStyle(SpanStyle(color = markLift.second), from, to)

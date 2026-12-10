@@ -74,7 +74,7 @@ private fun NavHostController.toModuleHome(id: ModuleId) {
     if (!popBackStack("module/${id.key}", inclusive = false)) navigate("module/${id.key}")
 }
 
-/** Each destination is wrapped in its own scope: rust for the shell, marigold for General, blue for ICT. */
+/** Each destination is wrapped in its own scope: rust for the shell, Mint Pine (green) for General, blue for ICT. */
 @Composable
 fun SlateNav(vm: SlateViewModel, dark: Boolean, activity: Activity) {
     val nav = rememberNavController()
@@ -156,7 +156,7 @@ fun SlateNav(vm: SlateViewModel, dark: Boolean, activity: Activity) {
                         onAdmin = { nav.navigate("admin") },
                         onRoutine = { nav.navigate("routine/${id.key}") },
                         onFocus = { nav.navigate("focus") },
-                        onWrittenSaved = { n -> nav.navigate("wsaved/${if (n) "nailed" else "important"}") },
+                        onWrittenSaved = { nav.navigate("wsaved/important") },
                         onSearchHit = { item ->
                             val dest = if (LongForm.isLongForm(item)) "read" else "study"
                             nav.navigate("$dest/${id.key}/${item.group}/${item.topic}?focus=${Uri.encode(item.uid ?: "")}")
@@ -256,8 +256,9 @@ fun SlateNav(vm: SlateViewModel, dark: Boolean, activity: Activity) {
                 FocusGroupScreen(vm, e.arg("g"), onBack = { nav.popBackStack() }, onSwitch = { g -> nav.navigate("focus/$g") { popUpTo("focus/{g}/{t}") { inclusive = true } } }, topicId = e.arg("t"), onOpenTopic = { t -> nav.replace("focus/$t") })
             }
         }
-        composable("wsaved/{mode}") { e ->
-            Themed(Scope.GENERAL, ModuleId.GENERAL) { com.syed.slate.ui.screen.WrittenSavedScreen(vm, e.arg("mode") == "nailed", onBack = { nav.popBackStack() }, onOpen = { r -> nav.navigate(r) }) }
+        // {mode} is kept so an old "wsaved/nailed" link still opens (as the Important list): Nailed is gone.
+        composable("wsaved/{mode}") {
+            Themed(Scope.GENERAL, ModuleId.GENERAL) { com.syed.slate.ui.screen.WrittenSavedScreen(vm, onBack = { nav.popBackStack() }, onOpen = { r -> nav.navigate(r) }) }
         }
         composable("written/{m}") { e ->
             Themed(e.module().scope()) { WrittenDataScreen(vm, onBack = { nav.popBackStack() }) }
@@ -301,8 +302,9 @@ fun SlateNav(vm: SlateViewModel, dark: Boolean, activity: Activity) {
         ) { e ->
             val id = e.module()
             Themed(id.scope(), id) {
+                // Only Important lists exist now; an old saved/…/nailed/… route opens Important instead.
                 SavedScreen(
-                    vm, id, PoolSet.of(e.arg("kind")), e.arg("g"), onBack = { nav.popBackStack() },
+                    vm, id, PoolSet.IMPORTANT, e.arg("g"), onBack = { nav.popBackStack() },
                     onlyTopic = e.arguments!!.getString("t")?.ifEmpty { null }, onlySegment = e.arguments!!.getString("seg")?.ifEmpty { null },
                 )
             }

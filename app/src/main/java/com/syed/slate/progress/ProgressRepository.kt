@@ -17,7 +17,7 @@ import com.syed.slate.core.writeAtomic
 import java.io.File
 
 /**
- * Nailed / Important / Weak / notes for one module.
+ * Important / Weak / notes for one module (plus the retired Nailed column, still synced but never set).
  *
  * Reads and writes always hit local storage first, so flagging works offline and when signed out. Edits are
  * queued and pushed in bulk whenever there is a session and a connection; the queue survives restarts.
@@ -161,7 +161,7 @@ class ProgressRepository(
 
     fun dismissChange() { _lastChange.value = null }
 
-    /** The intent of an edit, from what actually changed; Weak/Nailed win because they carry the smaller toggles with them. */
+    /** The intent of an edit, from what actually changed ("nailed" only for old queued edits); Weak/Nailed win because they carry the smaller toggles with them. */
     private fun label(patch: Map<String, Any?>, new: Flag) = when {
         "weak" in patch -> if (new.weak) "Weak করা হলো" else "Weak সরানো হলো"
         "nailed" in patch -> if (new.nailed) "Nailed it" else "Un-nailed"

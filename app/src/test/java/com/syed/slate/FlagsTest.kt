@@ -19,22 +19,18 @@ class FlagsTest {
         assertFalse(f.important); assertFalse(f.weak)
     }
 
-    @Test fun nailingClearsImportantAndWeak() {
-        val f = FlagRules.toggleNailed(FlagRules.toggleWeak(Flag()))
-        assertTrue(f.nailed); assertFalse(f.important); assertFalse(f.weak)
+    @Test fun importantAndWeakLeaveTheRetiredNailedColumnAlone() {
+        val nailed = Flag(nailed = true)
+        FlagRules.toggleImportant(nailed).let { assertTrue(it.important); assertTrue(it.nailed) }
+        FlagRules.toggleWeak(nailed).let { assertTrue(it.weak && it.important); assertTrue(it.nailed) }
+        assertEquals(mapOf<String, Any?>("important" to true), FlagRules.diff(nailed, FlagRules.toggleImportant(nailed)))
     }
 
-    @Test fun markingImportantOrWeakUnnails() {
-        val nailed = FlagRules.toggleNailed(Flag())
-        FlagRules.toggleImportant(nailed).let { assertTrue(it.important); assertFalse(it.nailed) }
-        FlagRules.toggleWeak(nailed).let { assertTrue(it.weak && it.important); assertFalse(it.nailed) }
-    }
-
-    @Test fun undoOfANailRestoresImportantAndWeak() {
-        val old = Flag(important = true, weak = true)
-        val patch = FlagRules.diff(old, FlagRules.toggleNailed(old))
-        assertEquals(mapOf<String, Any?>("nailed" to true, "important" to false, "weak" to false), patch)
-        assertEquals(FlagRules.toggleNailed(old), FlagRules.apply(old, patch))
+    @Test fun undoOfWeakRestoresImportant() {
+        val old = Flag()
+        val patch = FlagRules.diff(old, FlagRules.toggleWeak(old))
+        assertEquals(mapOf<String, Any?>("important" to true, "weak" to true), patch)
+        assertEquals(old, FlagRules.apply(FlagRules.toggleWeak(old), FlagRules.diff(FlagRules.toggleWeak(old), old)))
     }
 
     @Test fun emptyNoteBecomesNull() {
@@ -43,9 +39,9 @@ class FlagsTest {
 
     @Test fun diffOnlyHasChangedColumns() {
         val old = Flag(note = "x")
-        val patch = FlagRules.diff(old, FlagRules.toggleNailed(old))
-        assertEquals(mapOf<String, Any?>("nailed" to true), patch)
-        assertEquals(FlagRules.toggleNailed(old), FlagRules.apply(old, patch))
+        val patch = FlagRules.diff(old, FlagRules.toggleImportant(old))
+        assertEquals(mapOf<String, Any?>("important" to true), patch)
+        assertEquals(FlagRules.toggleImportant(old), FlagRules.apply(old, patch))
     }
 
     @Test fun laterEditsWinPerColumn() {

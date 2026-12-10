@@ -1,5 +1,8 @@
 package com.syed.slate.ui.reader
 
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -57,7 +60,7 @@ import com.syed.slate.ui.theme.LocalPalette
  *  - Up-arrow button scrolls back to the card's real header; [onHide] (✕) hides the bar for that card until it would
  *    have gone away anyway (header back in view or the card ends), as the web's ✕.
  *  - Topic-coloured left rule, tinted border, shadow; fades in only while the card's body is on screen.
- *  - [actions]: the card's flag bar (Nail / Important / Weak / Note / Delete) on a row under the question, so it can be
+ *  - [actions]: the card's flag bar (Important / Weak / Note / Delete) on a row under the question, so it can be
  *    used from anywhere in a long answer, not only from the card's end.
  */
 @Composable
@@ -130,6 +133,33 @@ fun QuestionPeekBar(question: String?, number: Int?, onJump: () -> Unit, modifie
                     Box(Modifier.fillMaxWidth().height(1.dp).background(p.outline))
                     actions()
                 }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The closed state of [QuestionPeekBar] (the user's rule, 2026-12-10: the question must not pop up over the answer while
+ * reading): a small "‹ প্রশ্ন" tab on the screen's edge, on the hand's side, opening the bar on tap. Same tab as the
+ * web's `.wpeek-tab`. Place it in a Box aligned TopEnd; [HandMirror] moves it to the left edge for the left hand.
+ */
+@Composable
+fun QuestionPeekTab(visible: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val color = MaterialTheme.colorScheme.primary
+    val p = LocalPalette.current
+    com.syed.slate.ui.component.HandMirror {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopEnd) {
+            AnimatedVisibility(visible, modifier = modifier, enter = fadeIn() + slideInHorizontally { it / 2 }, exit = fadeOut() + slideOutHorizontally { it / 2 }) {
+                val shape = RoundedCornerShape(topStart = 99.dp, bottomStart = 99.dp)
+                Surface(
+                    onClick = onOpen, modifier = Modifier.padding(top = 8.dp), shape = shape, color = p.elevated.copy(alpha = .96f),
+                    shadowElevation = 4.dp, border = BorderStroke(1.dp, color.copy(alpha = .40f).compositeOver(p.outline)),
+                ) {
+                    Row(Modifier.padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null, Modifier.size(18.dp), tint = color)
+                        Text("প্রশ্ন", color = color, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }

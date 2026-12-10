@@ -161,7 +161,7 @@ private fun MathFormulasContent(
         Column(Modifier.fillMaxSize().padding(pad)) {
             // Jump to a section; follows the section scrolled into view.
             if (!importantOnly && sections.isNotEmpty()) SlateDropdown(
-                sections.map { s -> DropOption(s.id, "${s.icon} ${s.label}", color = TopicColors.parse(s.color, p.isDark, p.primary)) },
+                sections.map { s -> DropOption(s.id, "${s.icon} ${s.label}", color = TopicColors.parse(s.color, p.isDark, p.primary, p.softTopics)) },
                 active, { target = it; active = it; nonce++ },
                 Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             )

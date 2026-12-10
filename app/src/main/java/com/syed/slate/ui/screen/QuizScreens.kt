@@ -76,7 +76,7 @@ import com.syed.slate.ui.ExamSpec
 import com.syed.slate.ui.quiz.QuizSession
 import com.syed.slate.ui.theme.LocalPalette
 
-private val poolLabel = mapOf(PoolSet.IMPORTANT to "Important", PoolSet.WEAK to "Weak", PoolSet.NAILED to "Nailed")
+private val poolLabel = mapOf(PoolSet.IMPORTANT to "Important", PoolSet.WEAK to "Weak")
 
 @Composable
 fun QuizScreen(vm: SlateViewModel, id: ModuleId, group: String, topic: String, set: PoolSet, onBack: () -> Unit, onHome: () -> Unit) {

@@ -28,7 +28,7 @@ import com.syed.slate.progress.ProgressRepository
 import com.syed.slate.ui.theme.LocalPalette
 
 /**
- * Wraps a module's pages and offers Undo for flag edits. Every Nailed / Important / Weak / note change raises one
+ * Wraps a module's pages and offers Undo for flag edits. Every Important / Weak / note change raises one
  * notice (a newer edit replaces it). The edit itself is already saved locally and queued — Undo just puts it back.
  * The notice is a [Notices] pill, which never blocks the buttons under it (a snackbar did).
  */

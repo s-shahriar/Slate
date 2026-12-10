@@ -10,7 +10,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 
 /**
- * When the card at the top of the screen leaves the list (nailed out of a সব/Important list, deleted, un-marked),
+ * When the card at the top of the screen leaves the list (un-marked out of an Important list, deleted),
  * land on the card that followed it, at its top.
  *
  * Without this the list keeps the gone card's index AND its pixel offset, so the reader landed part-way down the next

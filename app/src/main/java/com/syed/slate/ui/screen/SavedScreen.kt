@@ -63,7 +63,7 @@ import kotlinx.coroutines.launch
 private const val PAGE = 20
 
 /**
- * Everything you have marked Nailed or Important in one section ([group] = "all" for the whole module), grouped
+ * Everything you have marked Important in one section ([group] = "all" for the whole module), grouped
  * by topic chips. Important also has an "only Weak" switch.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -102,10 +102,10 @@ fun SavedScreen(
     }
     val perTopic = remember(saved) { saved.groupingBy { keyOf(it) }.eachCount() }
     val shownItems = remember(saved, topic) { if (topic == null) saved else saved.filter { keyOf(it) == topic } }
-    // Nailing / un-marking the card at the top of the screen drops it from this list: stay on the next one.
+    // Un-marking the card at the top of the screen drops it from this list: stay on the next one.
     com.syed.slate.ui.component.KeepPlaceOnRemoval(list, shownItems.map { it.id })
     val pages = maxOf(1, (shownItems.size + PAGE - 1) / PAGE)
-    val title = if (kind == PoolSet.NAILED) "Nailed It" else "Important"
+    val title = "Important"
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -145,15 +145,6 @@ fun SavedScreen(
                     }
                 }
             }
-            // Nailed has the same per-topic clear-out as Important (the web's "Un-nail all").
-            // On "All topics" too (the view the list opens on), un-nailing everything shown in this section.
-            if (kind == PoolSet.NAILED && shownItems.isNotEmpty()) item {
-                HandMirror {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = { confirmClear = true }) { Text("Un-nail all") }
-                    }
-                }
-            }
             if (shownItems.isEmpty()) item { Text("Nothing here yet.", Modifier.padding(24.dp), style = MaterialTheme.typography.bodyLarge) }
             val first = page.coerceAtMost(pages - 1) * PAGE
             itemsIndexed(shownItems.drop(first).take(PAGE), key = { _, item -> item.id }) { i, item ->
@@ -176,18 +167,17 @@ fun SavedScreen(
         val clearing = shownItems
         AlertDialog(
             onDismissRequest = { confirmClear = false },
-            title = { Text(if (kind == PoolSet.NAILED) "Un-nail all ${clearing.size}?" else "Remove all ${clearing.size} from Important?") },
+            title = { Text("Remove all ${clearing.size} from Important?") },
             text = {
-                Text(if (kind == PoolSet.NAILED) "They go back into the topic's সব list; only the Nailed mark is removed."
-                else "They stay in the topic; only the Important and Weak marks are removed.")
+                Text("They stay in the topic; only the Important and Weak marks are removed.")
             },
             confirmButton = { com.syed.slate.ui.component.HandDialogButtons(dismiss = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } }, confirm = {
                 Button(onClick = {
                     clearing.forEach { item ->
-                        item.uid?.let { uid -> m.progress.update(uid) { f -> if (kind == PoolSet.NAILED) f.copy(nailed = false) else f.copy(important = false, weak = false) } }
+                        item.uid?.let { uid -> m.progress.update(uid) { f -> f.copy(important = false, weak = false) } }
                     }
                     confirmClear = false
-                }) { Text(if (kind == PoolSet.NAILED) "Un-nail" else "Remove") }
+                }) { Text("Remove") }
             }) },
             dismissButton = {},
         )

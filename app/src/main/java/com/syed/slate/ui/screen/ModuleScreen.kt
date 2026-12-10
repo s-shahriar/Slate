@@ -53,7 +53,6 @@ import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Star
 import com.syed.slate.ui.theme.isDark
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.BarChart
@@ -140,7 +139,7 @@ class ModuleNav(
     val onAdmin: () -> Unit = {},
     val onRoutine: () -> Unit = {},
     val onFocus: () -> Unit = {},
-    val onWrittenSaved: (Boolean) -> Unit = {},
+    val onWrittenSaved: () -> Unit = {},
     val onEnglish: () -> Unit = {},
 )
 
@@ -160,7 +159,7 @@ fun ModuleScreen(vm: SlateViewModel, id: ModuleId, nav: ModuleNav) {
     val sync by m.content.sync.collectAsState()
     val online by vm.online.collectAsState()
     val flags by m.progress.flags.collectAsState()
-    // Written's own Nailed / Important counts come from the Written block index (blob written/index).
+    // Written's own Important count comes from the Written block index (blob written/index).
     val wver by m.blobs.version.collectAsState()
     val wunits = remember(wver, id) { if (id == ModuleId.GENERAL) WrittenIndex.units(m.blobs) else emptyList() }
     val session by m.auth.session.collectAsState()
@@ -302,15 +301,14 @@ private fun ModuleBody(id: ModuleId, content: ModuleContent, flags: Map<String, 
             SectionHero(sectionIcon(id, section), subModuleTitle(id, section))
         }
         if (inWritten) {
-            // Written's own Nailed / Important (Focus, GK, Financial blocks), apart from the MCQ modules'.
+            // Written's own Important (Focus, GK, Financial blocks), apart from the MCQ modules'.
             item(key = "written-hero") { SectionHero(Icons.Filled.EditNote, "Written") }
             item(key = "written-actions") {
                 // Focus blocks (index) + the GK / Financial questions.
                 val wq = remember(content) { content.allItems().filter { it.group == "wgk" || it.group == "wfin" }.mapNotNull { it.uid }.toList() }
                 fun n(pick: (com.syed.slate.progress.Flag) -> Boolean) = wunits.count { flags[it.uid]?.let(pick) == true } + wq.count { flags[it]?.let(pick) == true }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SavedTile(Icons.Filled.Star, "Nailed It", n { it.nailed }, p.ok, Modifier.weight(1f)) { nav.onWrittenSaved(true) }
-                    SavedTile(Icons.Filled.Bookmark, "Important", n { it.important }, p.imp, Modifier.weight(1f)) { nav.onWrittenSaved(false) }
+                    SavedTile(Icons.Filled.Bookmark, "Important", n { it.important }, p.imp, Modifier.weight(1f)) { nav.onWrittenSaved() }
                 }
             }
             item(key = "written-label") {
@@ -423,7 +421,6 @@ private fun ModuleBody(id: ModuleId, content: ModuleContent, flags: Map<String, 
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         // Exams draw multiple-choice questions only; Written/Extra/Viva have none.
                         if (!LongForm.isLongForm(group!!.key)) SavedTile(Icons.Filled.Timer, "Exam", null, MaterialTheme.colorScheme.primary, Modifier.weight(1f), value = "Start") { nav.onExam(group.key) }
-                        SavedTile(Icons.Filled.Star, "Nailed It", counts.getValue(PoolSet.NAILED), p.ok, Modifier.weight(1f)) { nav.onSaved(PoolSet.NAILED, group.key) }
                         SavedTile(Icons.Filled.Bookmark, "Important", counts.getValue(PoolSet.IMPORTANT), p.imp, Modifier.weight(1f)) { nav.onSaved(PoolSet.IMPORTANT, group.key) }
                     }
                 }
@@ -458,9 +455,7 @@ private fun ModuleBody(id: ModuleId, content: ModuleContent, flags: Map<String, 
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(t.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                        // Total (nailed included, the web's number) and, when there are any, how many are nailed.
-                        val nailed = content.items(t.group, t.slug).count { it.isPlayable && it.uid != null && flags[it.uid]?.nailed == true }
-                        Text(if (nailed > 0) "${t.count} · $nailed nailed" else "${t.count}", style = MaterialTheme.typography.labelLarge, color = p.text3)
+                        Text("${t.count}", style = MaterialTheme.typography.labelLarge, color = p.text3)
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = p.text3)
                     }
                 }
@@ -596,12 +591,12 @@ private fun WideCard(id: ModuleId, key: String, count: Int?, onOpen: (String) ->
 
 private fun bnN(n: Int) = n.toString().map { if (it.isDigit()) "০১২৩৪৫৬৭৮৯"[it - '0'] else it }.joinToString("")
 
-/** Written's Nailed / Important tile: tinted in its colour, icon coin, big count, "saved · দেখো ›" footer (the web's action cards). */
+/** A section's Exam / Important tile: tinted in its colour, icon coin, big count, "saved · দেখো ›" footer (the web's action cards). */
 @Composable
 internal fun SavedTile(icon: ImageVector, label: String, count: Int?, color: Color, modifier: Modifier, value: String? = null, onClick: () -> Unit) {
     val p = LocalPalette.current
     Column(
-        // Theme surface and outline like the entry cards below; only the icon carries the Nailed / Important colour.
+        // Theme surface and outline like the entry cards below; only the icon carries the Exam / Important colour.
         modifier.clip(RoundedCornerShape(20.dp)).background(p.surface)
             .border(1.dp, p.outline, RoundedCornerShape(20.dp)).clickable(onClick = onClick).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -631,7 +626,7 @@ internal fun SavedTile(icon: ImageVector, label: String, count: Int?, color: Col
 @Composable
 private fun WrittenEntry(icon: ImageVector, topic: Int, title: String, sub: String, onClick: () -> Unit) {
     val p = LocalPalette.current
-    val c = com.syed.slate.ui.theme.TopicColors.of(topic, p.isDark)
+    val c = com.syed.slate.ui.theme.TopicColors.of(topic, p)
     Row(
         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(p.surface)
             .border(1.dp, p.outline, MaterialTheme.shapes.large).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 16.dp),

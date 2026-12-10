@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -21,7 +20,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -77,10 +75,10 @@ object WrittenIndex {
 private val SECS = listOf("focus" to "Focus", "wgk" to "GK", "wfin" to "Financial")
 private fun bnW(n: Int) = n.toString().map { if (it.isDigit()) "০১২৩৪৫৬৭৮৯"[it - '0'] else it }.joinToString("")
 
-/** General » Written » Important / Nailed: Written's own saved blocks, apart from the MCQ modules' lists. */
+/** General » Written » Important: Written's own saved blocks, apart from the MCQ modules' lists. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WrittenSavedScreen(vm: SlateViewModel, nailedMode: Boolean, onBack: () -> Unit, onOpen: (String) -> Unit) {
+fun WrittenSavedScreen(vm: SlateViewModel, onBack: () -> Unit, onOpen: (String) -> Unit) {
     val m = vm.module(ModuleId.GENERAL)
     val ver by m.blobs.version.collectAsState()
     val state by m.content.state.collectAsState()
@@ -95,7 +93,7 @@ fun WrittenSavedScreen(vm: SlateViewModel, nailedMode: Boolean, onBack: () -> Un
     }
     val flags by m.progress.flags.collectAsState()
     val p = LocalPalette.current
-    fun saved(uid: String) = flags[uid]?.let { if (nailedMode) it.nailed else it.important } == true
+    fun saved(uid: String) = flags[uid]?.important == true
     // Kept on screen until leaving, so un-marking a block doesn't make it vanish mid-read.
     val frozen = remember(all) { all.filter { saved(it.uid) }.map { it.uid }.toSet() }
     val shown = all.filter { it.uid in frozen || saved(it.uid) }
@@ -109,7 +107,7 @@ fun WrittenSavedScreen(vm: SlateViewModel, nailedMode: Boolean, onBack: () -> Un
     Scaffold(
         topBar = {
             SlateTopBar(
-                title = { BarTitle(if (nailedMode) "Written · Nailed" else "Written · Important", style = MaterialTheme.typography.titleLarge) },
+                title = { BarTitle("Written · Important", style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
                 actions = {
                     IconButton(onClick = { cover = !cover }) {
@@ -132,15 +130,14 @@ fun WrittenSavedScreen(vm: SlateViewModel, nailedMode: Boolean, onBack: () -> Un
             }
             if (groups.isEmpty()) item(key = "empty") {
                 Text(
-                    if (nailedMode) "এখনো কিছু Nailed করা হয়নি — GK বা Financial-এর যেকোনো প্রশ্নের কোণের ✓ চাপো।"
-                    else "এখনো কিছু Important করা হয়নি — Written-এর যেকোনো বক্সের কোণের ★ চাপো।",
+                    "এখনো কিছু Important করা হয়নি — Written-এর যেকোনো বক্সের কোণের ★ চাপো।",
                     Modifier.padding(vertical = 32.dp), style = MaterialTheme.typography.bodyLarge, color = p.text3,
                 )
             }
             groups.forEach { (route, units) ->
                 val first = units.first()
                 item(key = "h-$route") {
-                    val col = if (first.color == 0) MaterialTheme.colorScheme.primary else TopicColors.of(first.color, p.isDark)
+                    val col = if (first.color == 0) MaterialTheme.colorScheme.primary else TopicColors.of(first.color, p)
                     Row(Modifier.fillMaxWidth().clickable { onOpen(route) }.padding(top = 10.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(SECS.firstOrNull { it.first == first.sec }?.second.orEmpty(), Modifier.clip(MaterialTheme.shapes.small).background(col.copy(alpha = .14f)).padding(horizontal = 8.dp, vertical = 2.dp),
                             style = MaterialTheme.typography.labelSmall, color = col)
@@ -151,7 +148,6 @@ fun WrittenSavedScreen(vm: SlateViewModel, nailedMode: Boolean, onBack: () -> Un
                 items(units, key = { it.uid }) { u ->
                     val f = flags[u.uid]
                     val imp = f?.important == true
-                    val done = f?.nailed == true
                     Row(
                         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(p.surface).border(1.dp, p.outline, MaterialTheme.shapes.medium)
                             .clickable { onOpen(u.route) }.padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
@@ -176,9 +172,6 @@ fun WrittenSavedScreen(vm: SlateViewModel, nailedMode: Boolean, onBack: () -> Un
                         Column {
                             IconButton(onClick = { m.progress.update(u.uid, FlagRules::toggleImportant) }) {
                                 Icon(if (imp) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder, "Important", tint = if (imp) p.imp else p.text3)
-                            }
-                            if (u.kind == "qa") IconButton(onClick = { m.progress.update(u.uid, FlagRules::toggleNailed) }) {
-                                Icon(Icons.Filled.Check, "Nailed", Modifier.size(22.dp), tint = if (done) p.ok else p.text3)
                             }
                         }
                     }

@@ -439,7 +439,7 @@ private fun ManagePanel(
     var cat by rememberSaveable(importsOnly) { mutableStateOf("") }
     var subFilter by rememberSaveable(importsOnly) { mutableStateOf("") }
     var page by rememberSaveable(importsOnly) { mutableIntStateOf(0) }
-    // Last import: সব / Important / Weak, like Study (a Nailed question is out of Important and Weak).
+    // Last import: সব / Important / Weak, like Study.
     var mark by rememberSaveable(importsOnly) { mutableStateOf("all") }
     var batchKey by rememberSaveable { mutableStateOf("") } // "" = the newest
     var confirm by remember { mutableStateOf<LivemcqAdmin.Row?>(null) }
@@ -526,7 +526,6 @@ private fun ManagePanel(
     }
     fun markOf(r: LivemcqAdmin.Row, kind: String): Boolean {
         val f = itemById[r.id]?.uid?.let { flags[it] } ?: return false
-        if (f.nailed) return false
         return if (kind == "weak") f.weak else f.important
     }
     val markCounts = remember(inScope, flags, itemById, importsOnly) {
@@ -710,7 +709,7 @@ private fun ManagePanel(
             Icons.Filled.DriveFileMove, p.info, "Change category", moveBusy, { moving = null },
             meta = listOf(r.catName to true, "fav ${r.favoriteId}" to false), snippet = stripTags(r.question).take(160),
             body = { StyledSelect(slug, catalog.topics, { slug = it }, Modifier.fillMaxWidth(), placeholder = "Select category…") },
-            warn = "Only the category changes. The question, options, answer, explanation and favorite_id are untouched, and Nailed / Important flags follow the question. Its sub-topic is cleared, since sub-topic lists belong to a category.",
+            warn = "Only the category changes. The question, options, answer, explanation and favorite_id are untouched, and Important / Weak flags follow the question. Its sub-topic is cleared, since sub-topic lists belong to a category.",
         ) {
             ModalButton("Cancel", false, enabled = !moveBusy) { moving = null }
             ModalButton("Move", true, tint = p.info, enabled = changed, busy = moveBusy, icon = Icons.Filled.DriveFileMove) {
@@ -732,7 +731,7 @@ private fun ManagePanel(
             body = {
                 SubtopicPicker(r.slug, catalog, sub, { sub = it }, Modifier.fillMaxWidth(), m = m, onAdded = { s -> onSubAdded(r.slug, s) })
             },
-            warn = "Only the sub-topic changes (leave it empty to remove it). The question, answer, category and Nailed / Important flags are untouched.",
+            warn = "Only the sub-topic changes (leave it empty to remove it). The question, answer, category and Important / Weak flags are untouched.",
         ) {
             ModalButton("Cancel", false, enabled = !subBusy) { subMoving = null }
             ModalButton("Save", true, tint = p.primary, enabled = changed, busy = subBusy, icon = Icons.Filled.Check) {
@@ -850,7 +849,7 @@ fun LivemcqClassifySheet(
                 SubtopicPicker(slug, catalog, sub, { sub = it }, Modifier.fillMaxWidth(), m = m, onAdded = { s -> extras = extras + (slug to (extras[slug].orEmpty() + s)) })
             }
         },
-        warn = "Changing the category clears the sub-topic. The question, answer and Nailed / Important flags are untouched.",
+        warn = "Changing the category clears the sub-topic. The question, answer and Important / Weak flags are untouched.",
     ) {
         ModalButton("Cancel", false, enabled = !busy, onClick = onDismiss)
         ModalButton("Save", true, enabled = changed, busy = busy, icon = Icons.Filled.Check) { onApply(slug, chosen.ifEmpty { null }) }

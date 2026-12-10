@@ -68,8 +68,8 @@ import kotlinx.coroutines.launch
 
 private const val PAGE = 20
 
-/** One filter at a time, as the web's: সব / Important / Weak list the un-nailed questions; Nailed lists the nailed ones. */
-private enum class StudyFilter(val label: String) { ALL("সব"), IMPORTANT("Important"), WEAK("Weak"), NAILED("Nailed") }
+/** One filter at a time: সব lists every question, Important / Weak the marked ones. */
+private enum class StudyFilter(val label: String) { ALL("সব"), IMPORTANT("Important"), WEAK("Weak") }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -96,18 +96,15 @@ fun StudyScreen(
     val haystacks = remember(all) { all.associate { it.id to SearchText.haystack(it) } }
     val tokens = SearchText.tokens(query)
 
-    val subtopicCards = remember(all, flags, subList) {
-        Subtopics.cards(all.filter { flags[it.uid]?.nailed != true }, subList)
-    }
+    val subtopicCards = remember(all, subList) { Subtopics.cards(all, subList) }
     val showPicker = bySub && activeSub == null && subList.isNotEmpty()
     val scoped = remember(all, flags, bySub, activeSub) {
         all.filter { item -> !bySub || activeSub == null || Subtopics.inSubtopic(item, activeSub!!, subList) }
     }
     fun StudyFilter.accepts(f: Flag?): Boolean = when (this) {
-        StudyFilter.NAILED -> f?.nailed == true
-        StudyFilter.ALL -> f?.nailed != true
-        StudyFilter.IMPORTANT -> f?.nailed != true && QuizPool.matches(PoolSet.IMPORTANT, f)
-        StudyFilter.WEAK -> f?.nailed != true && QuizPool.matches(PoolSet.WEAK, f)
+        StudyFilter.ALL -> true
+        StudyFilter.IMPORTANT -> QuizPool.matches(PoolSet.IMPORTANT, f)
+        StudyFilter.WEAK -> QuizPool.matches(PoolSet.WEAK, f)
     }
     val counts = remember(scoped, flags) { StudyFilter.entries.associateWith { fl -> scoped.count { fl.accepts(it.uid?.let(flags::get)) } } }
     val visible = remember(scoped, flags, filter, tokens) {
@@ -166,15 +163,12 @@ fun StudyScreen(
             g?.title ?: "Categories", g?.topics.orEmpty().map { com.syed.slate.ui.component.SwitchEntry(it.slug, it.name, it.count) }, topic,
             onTopic = { switcher = false; onSwitchTopic(it) }, onDismiss = { switcher = false },
             subtopics = if (subList.isEmpty()) emptyList() else
-                listOf(com.syed.slate.ui.component.SwitchEntry(null, "সব sub-topic", all.count { flags[it.uid]?.nailed != true })) +
+                listOf(com.syed.slate.ui.component.SwitchEntry(null, "সব sub-topic", all.size)) +
                     subtopicCards.map { (s, n) -> com.syed.slate.ui.component.SwitchEntry(s.slug, s.name, n) },
             currentSub = if (bySub) activeSub else null,
             onSubtopic = { s -> switcher = false; bySub = s != null; activeSub = s; page = 0 },
         )
     }
-
-    // A deep link to a nailed question opens the Nailed list so the card is there to be found.
-    LaunchedEffect(focus) { if (focus != null && flags[focus]?.nailed == true) filter = StudyFilter.NAILED }
 
     // Deep link from search: jump to the page holding the question, and scroll to it.
     LaunchedEffect(focus, visible) {

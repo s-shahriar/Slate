@@ -79,7 +79,7 @@ import kotlinx.coroutines.delay
  *
  * Prev / Next live in a bar pinned to the bottom edge (thumb reach, one-handed; the hand mirror flips it). Prev
  * steps back through the questions already answered as a read-only review: the answer given stays, but the
- * flag bar (Nail / Important / Weak / Note / Delete) and highlights still work. Next lights up once the current
+ * flag bar (Important / Weak / Note / Delete) and highlights still work. Next lights up once the current
  * question is answered.
  *
  * Thumb layout: the question card sits right above that bar and the explanation appears in the space above the

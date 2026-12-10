@@ -221,7 +221,7 @@ private fun ModuleCard(vm: SlateViewModel, activity: Activity, id: ModuleId) {
             OutlinedButton(onClick = { vm.signIn(activity, id) }, Modifier.fillMaxWidth(), enabled = online && m.config.googleWebClientId.isNotBlank()) { Text("Sign in with Google") }
         } else {
             val flags by m.progress.flags.collectAsState()
-            val totals = remember(flags) { Triple(flags.values.count { it.nailed }, flags.values.count { it.important }, flags.values.count { it.weak }) }
+            val totals = remember(flags) { flags.values.count { it.important } to flags.values.count { it.weak } }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.bg).padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(acct.email ?: "Signed in", style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -231,7 +231,7 @@ private fun ModuleCard(vm: SlateViewModel, activity: Activity, id: ModuleId) {
                                 withStyle(androidx.compose.ui.text.SpanStyle(color = c, fontWeight = FontWeight.Bold)) { append("$n") }
                                 append(" $label")
                             }
-                            part(totals.first, "nailed", p.ok); append("  ·  "); part(totals.second, "important", p.imp); append("  ·  "); part(totals.third, "weak", p.warn)
+                            part(totals.first, "important", p.imp); append("  ·  "); part(totals.second, "weak", p.warn)
                         },
                         style = MaterialTheme.typography.labelMedium, color = p.text3,
                     )

@@ -84,7 +84,7 @@ class SlateViewModel(private val app: Application) : AndroidViewModel(app) {
             val highlights = runCatching { m.highlights.pull() }
             if (marks.isFailure || highlights.isFailure) {
                 if (online.value) com.syed.slate.ui.component.Notices.post(
-                    com.syed.slate.ui.component.Notice("${id.title}: Important/Nailed আনা যায়নি — পুরনো তথ্য দেখাচ্ছে", com.syed.slate.ui.component.Notice.Kind.ERROR),
+                    com.syed.slate.ui.component.Notice("${id.title}: Important/Weak আনা যায়নি — পুরনো তথ্য দেখাচ্ছে", com.syed.slate.ui.component.Notice.Kind.ERROR),
                 )
             }
         }

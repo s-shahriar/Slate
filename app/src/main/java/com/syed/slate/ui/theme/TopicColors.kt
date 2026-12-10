@@ -13,15 +13,19 @@ object TopicColors {
     private val hues = doubleArrayOf(25.0, 55.0, 85.0, 115.0, 145.0, 175.0, 200.0, 225.0, 250.0, 280.0, 315.0, 350.0)
 
     /** [n] is 1..12 (wraps). */
-    fun of(n: Int, dark: Boolean): Color {
+    fun of(n: Int, dark: Boolean, soft: Boolean = false): Color {
         val hue = hues[((n - 1) % 12 + 12) % 12]
-        return if (dark) oklch(0.76, 0.09, hue) else oklch(0.55, 0.10, hue)
+        // soft: General's dark mode — less chroma and a touch darker, so topic greens etc. sit quietly on the ground.
+        return if (dark) (if (soft) oklch(0.72, 0.055, hue) else oklch(0.76, 0.09, hue)) else oklch(0.55, 0.10, hue)
     }
 
+    /** The topic colour for the palette in use (applies its soft-topics choice). */
+    fun of(n: Int, p: Palette): Color = of(n, p.isDark, p.softTopics)
+
     /** "var(--topic-8)" or "#RRGGBB"; anything else falls back to [fallback]. */
-    fun parse(value: String?, dark: Boolean, fallback: Color): Color {
+    fun parse(value: String?, dark: Boolean, fallback: Color, soft: Boolean = false): Color {
         val v = value?.trim() ?: return fallback
-        Regex("""var\(--topic-(\d+)\)""").find(v)?.let { return of(it.groupValues[1].toInt(), dark) }
+        Regex("""var\(--topic-(\d+)\)""").find(v)?.let { return of(it.groupValues[1].toInt(), dark, soft) }
         if (Regex("#[0-9a-fA-F]{6}").matches(v)) return Color(0xFF000000 or v.drop(1).toLong(16))
         return fallback
     }

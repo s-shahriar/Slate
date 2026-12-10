@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.AccountBalance
@@ -104,8 +103,7 @@ private sealed interface ListRow {
 }
 
 /**
- * Written, Extra and Viva answers for one topic. Nailed cards are hidden, like in the web app. Questions tagged with
- * a segment sit behind entry cards and open on a page of their own ([segment]).
+ * Written, Extra and Viva answers for one topic, every card shown. Questions tagged with a segment sit behind entry cards and open on a page of their own ([segment]).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -140,7 +138,6 @@ fun ReaderScreen(
     val segName = segment?.substringBefore(SUB_SEP)
     val subName = segment?.takeIf { nested && SUB_SEP in it }?.substringAfter(SUB_SEP)
     val inScope: (Item) -> Boolean = { segment == null || (it.segment == segName && (subName == null || (it.subsegment ?: OTHER_TOPIC) == subName)) }
-    val scopedCount = remember(all, segment) { all.count(inScope) }
 
     // One topic of an MCQ list (a GK group, or a BB AD segment's topic): its switcher lists the sibling topics, not
     // the Extra categories, and it gets an Exam button (web parity: ExtraMcqGroups).
@@ -163,11 +160,11 @@ fun ReaderScreen(
     val topicQuizzable = topicPage && all.any { inScope(it) && it.isQuizzable }
 
     // Counts and filters are scoped to the segment page when one is open.
-    val notNailed = remember(all, flags, segment) { all.filter { flags[it.uid]?.nailed != true && inScope(it) } }
-    val importantCount = notNailed.count { QuizPool.matches(PoolSet.IMPORTANT, flags[it.uid]) }
-    val weakCount = notNailed.count { QuizPool.matches(PoolSet.WEAK, flags[it.uid]) }
-    val visible = remember(notNailed, flags, filter, tokens, segment) {
-        notNailed.filter { item ->
+    val inScopeItems = remember(all, segment) { all.filter(inScope) }
+    val importantCount = inScopeItems.count { QuizPool.matches(PoolSet.IMPORTANT, flags[it.uid]) }
+    val weakCount = inScopeItems.count { QuizPool.matches(PoolSet.WEAK, flags[it.uid]) }
+    val visible = remember(inScopeItems, flags, filter, tokens, segment) {
+        inScopeItems.filter { item ->
             val f = flags[item.uid]
             when (filter) {
                     ReaderFilter.ALL -> true
@@ -191,7 +188,7 @@ fun ReaderScreen(
                 layout.regular.forEachIndexed { i, it -> add(ListRow.Card(it, i + 1)) }
             } else if (nested && subName == null) {
                 // The segment's topics: the fixed list first (shown even while empty), then any other topic.
-                val inSeg = all.filter { it.segment == segName && flags[it.uid]?.nailed != true }
+                val inSeg = all.filter { it.segment == segName }
                 val fixed = EXTRA_TOPICS[topic].orEmpty()
                 val names = fixed.map { it.first } + inSeg.map { it.subsegment ?: OTHER_TOPIC }.distinct().filter { n -> fixed.none { it.first == n } }
                 names.forEach { n ->
@@ -217,7 +214,7 @@ fun ReaderScreen(
     // Deep link from search: a segmented question is not on the topic page, so go to its segment first;
     // then open the card and scroll to it.
     val list = rememberLazyListState()
-    // Nailing or deleting the card at the top of the screen drops it from the list: stay on the next one.
+    // Deleting (or un-marking, on a filtered list) the card at the top of the screen drops it from the list: stay on the next one.
     com.syed.slate.ui.component.KeepPlaceOnRemoval(list, rows.map { it.lazyKey() })
     val scope = rememberCoroutineScope()
     LaunchedEffect(focus, all) {
@@ -244,9 +241,10 @@ fun ReaderScreen(
     }
     val peekState by peek
     // The card whose bar the user hid (✕). Cleared once that card's bar would go away anyway, so it returns next time.
-    var hiddenPeek by remember { mutableStateOf<String?>(null) }
+    // The bar opens only from its tab (QuestionPeekTab); scrolling alone shows just the tab. Reset per card.
+    var openPeek by remember { mutableStateOf<String?>(null) }
     val peekKey = peekState?.first?.item?.let { it.uid ?: it.id }
-    LaunchedEffect(peekKey) { if (peekKey != hiddenPeek) hiddenPeek = null }
+    LaunchedEffect(peekKey) { if (peekKey != openPeek) openPeek = null }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -281,7 +279,7 @@ fun ReaderScreen(
                         Box(Modifier.weight(1f)) {
                             com.syed.slate.ui.component.SlateDropdown(
                                 listOf(
-                                    com.syed.slate.ui.component.DropOption(ReaderFilter.ALL, ReaderFilter.ALL.label, notNailed.size),
+                                    com.syed.slate.ui.component.DropOption(ReaderFilter.ALL, ReaderFilter.ALL.label, inScopeItems.size),
                                     com.syed.slate.ui.component.DropOption(ReaderFilter.IMPORTANT, ReaderFilter.IMPORTANT.label, importantCount),
                                     com.syed.slate.ui.component.DropOption(ReaderFilter.WEAK, ReaderFilter.WEAK.label, weakCount),
                                 ), filter, { filter = it },
@@ -299,18 +297,16 @@ fun ReaderScreen(
                     }
                 }
             }
-            // A list of groups (GK) or of a BB AD segment's topics: Nailed It / Important across all of them, like a
+            // A list of groups (GK) or of a BB AD segment's topics: Exam / Important across all of them, like a
             // module home's tiles.
             val savedLevel = if (nested) segment != null && subName == null else segment == null && all.any { it.isQuizzable && it.segment != null }
             if (savedLevel) item(key = "saved-tiles") {
                 val scoped = all.filter { !nested || it.segment == segName }
-                val nailedN = scoped.count { flags[it.uid]?.nailed == true }
                 val imp = scoped.filter { flags[it.uid]?.important == true }
                 val weakN = imp.count { flags[it.uid]?.weak == true }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     // Exam over this list's MCQs only (GK groups, BB AD MCQ topics) — not on a written list.
                     if (scoped.any { it.isQuizzable }) SavedTile(Icons.Filled.Timer, "Exam", null, MaterialTheme.colorScheme.primary, Modifier.weight(1f), value = "Start") { onExam(if (nested) segName else null, null) }
-                    SavedTile(Icons.Filled.Star, "Nailed It", nailedN, p.ok, Modifier.weight(1f)) { onSaved(PoolSet.NAILED, segName) }
                     SavedTile(Icons.Filled.Bookmark, if (weakN > 0) "Important · $weakN weak" else "Important", imp.size, p.imp, Modifier.weight(1f)) { onSaved(PoolSet.IMPORTANT, segName) }
                 }
             }
@@ -320,7 +316,6 @@ fun ReaderScreen(
                         filter == ReaderFilter.IMPORTANT -> "কোনো Important প্রশ্ন নেই।"
                         filter == ReaderFilter.WEAK -> "কোনো Weak প্রশ্ন নেই।"
                         tokens.isNotEmpty() -> "কিছু পাওয়া যায়নি।"
-                        scopedCount > 0 -> "সব প্রশ্ন nailed! 🎉"
                         else -> "এই topic-এ এখনো কোনো প্রশ্ন নেই।"
                     },
                     Modifier.padding(24.dp), style = MaterialTheme.typography.bodyLarge,
@@ -343,7 +338,7 @@ fun ReaderScreen(
                     }
                     is ListRow.Label -> Text(r.text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
                     // An MCQ-type Extra item (GK: options + correct_answer): the MCQ module's study card, so it is
-                    // answered by tapping an option, with Nail / Important / Weak / Note / Delete as in MCQ.
+                    // answered by tapping an option, with Important / Weak / Note / Delete as in MCQ.
                     is ListRow.Card -> if (r.item.isQuizzable) StudyCard(
                         module = id, item = r.item, flag = flags[r.item.uid] ?: Flag(), progress = m.progress,
                         number = r.number, highlighted = r.item.uid == focus, showAnswer = showAnswers,
@@ -368,9 +363,14 @@ fun ReaderScreen(
                 )
             }
         }
+            com.syed.slate.ui.reader.QuestionPeekTab(
+                visible = peekKey != null && peekState?.first?.item?.question != null && peekKey != openPeek,
+                onOpen = { openPeek = peekKey },
+                modifier = Modifier.align(Alignment.TopEnd),
+            )
             QuestionPeekBar(
-                question = peekState?.first?.item?.question?.takeIf { peekKey != hiddenPeek }, number = peekState?.first?.number,
-                onHide = { hiddenPeek = peekKey },
+                question = peekState?.first?.item?.question?.takeIf { peekKey != null && peekKey == openPeek }, number = peekState?.first?.number,
+                onHide = { openPeek = null },
                 onJump = { peekState?.second?.let { i -> scope.launch { list.animateScrollToItem(i) } } },
                 modifier = Modifier.align(Alignment.TopCenter),
                 // The open card's own flag bar, so it is reachable mid-answer (it also sits at the card's end).

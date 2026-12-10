@@ -6,8 +6,9 @@ import kotlin.random.Random
 
 /** Which of your questions a quiz draws from. */
 enum class PoolSet(val key: String) {
-    ALL("all"), IMPORTANT("important"), WEAK("weak"), NAILED("nailed");
+    ALL("all"), IMPORTANT("important"), WEAK("weak");
 
+    // An unknown key (including the retired "nailed") falls back to ALL.
     companion object { fun of(key: String?) = entries.firstOrNull { it.key == key } ?: ALL }
 }
 
@@ -17,7 +18,6 @@ object QuizPool {
         PoolSet.ALL -> true
         PoolSet.IMPORTANT -> f?.important == true
         PoolSet.WEAK -> f?.weak == true && f.important
-        PoolSet.NAILED -> f?.nailed == true
     }
 
     /**

@@ -46,8 +46,9 @@ class QuizTest {
         assertEquals(setOf("1", "2", "3"), uids(PoolSet.ALL))
         assertEquals(setOf("1", "2"), uids(PoolSet.IMPORTANT))
         assertEquals(setOf("2"), uids(PoolSet.WEAK))
-        assertEquals(setOf("3"), uids(PoolSet.NAILED))
-        assertEquals(mapOf(PoolSet.ALL to 3, PoolSet.IMPORTANT to 2, PoolSet.WEAK to 1, PoolSet.NAILED to 1), QuizPool.counts(items, flags))
+        // A (retired) nailed flag no longer hides or selects anything: "3" is in ALL like any other question.
+        assertEquals(mapOf(PoolSet.ALL to 3, PoolSet.IMPORTANT to 2, PoolSet.WEAK to 1), QuizPool.counts(items, flags))
+        assertEquals(PoolSet.ALL, PoolSet.of("nailed"))
     }
 
     @Test fun weakWithoutImportantIsIgnored() {

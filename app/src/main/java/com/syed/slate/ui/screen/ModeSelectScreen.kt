@@ -21,7 +21,6 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -93,7 +92,7 @@ fun ModeSelectScreen(
     // Categories of this section; for LiveMCQ a sub-topic opens Study on it.
     if (switcher && content != null) {
         val g = content.groups.firstOrNull { it.key == group }
-        val subs = if (group == "livemcq") com.syed.slate.content.Subtopics.cards(items.filter { it.isQuizzable && flags[it.uid]?.nailed != true }, content.subtopicsFor(topic)) else emptyList()
+        val subs = if (group == "livemcq") com.syed.slate.content.Subtopics.cards(items.filter { it.isQuizzable }, content.subtopicsFor(topic)) else emptyList()
         com.syed.slate.ui.component.TopicSwitcherSheet(
             g?.title ?: "Categories", g?.topics.orEmpty().map { com.syed.slate.ui.component.SwitchEntry(it.slug, it.name, it.count) }, topic,
             onTopic = { switcher = false; onSwitchTopic(it) }, onDismiss = { switcher = false },
@@ -103,7 +102,7 @@ fun ModeSelectScreen(
         )
     }
 
-    // Always offered, like the web app: সব / Important / Weak / Nailed — disabled options show their zero counts.
+    // Always offered, like the web app: সব / Important / Weak — disabled options show their zero counts.
     if (chooser) {
         ModalBottomSheet(onDismissRequest = { chooser = false }, containerColor = MaterialTheme.colorScheme.background) {
             Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -111,7 +110,6 @@ fun ModeSelectScreen(
                 PoolOption(Icons.Filled.Checklist, "সব প্রশ্ন", "পুরো টপিক থেকে", counts.getValue(PoolSet.ALL), p.info) { chooser = false; onQuiz(PoolSet.ALL) }
                 PoolOption(Icons.Filled.Bookmark, "শুধু Important", "যেগুলো Important করে রেখেছো", counts.getValue(PoolSet.IMPORTANT), p.imp) { chooser = false; onQuiz(PoolSet.IMPORTANT) }
                 PoolOption(Icons.Filled.LocalFireDepartment, "শুধু Weak", "Important-এর মধ্যে যেগুলো এখনো পারো না", counts.getValue(PoolSet.WEAK), p.warn) { chooser = false; onQuiz(PoolSet.WEAK) }
-                PoolOption(Icons.Filled.Star, "শুধু Nailed It", "যেগুলো আয়ত্তে এসেছে — ঝালিয়ে নাও", counts.getValue(PoolSet.NAILED), p.ok) { chooser = false; onQuiz(PoolSet.NAILED) }
             }
         }
     }

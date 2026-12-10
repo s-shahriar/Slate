@@ -118,7 +118,7 @@ object FocusIndex {
     }
 }
 
-private fun groupColor(n: Int, dark: Boolean, accent: Color): Color = if (n == 0) accent else TopicColors.of(GROUP_TOPIC[n], dark)
+private fun groupColor(n: Int, dark: Boolean, accent: Color): Color = if (n == 0) accent else TopicColors.of(GROUP_TOPIC[n], dark, soft = true)
 
 /** The module's own ground in both modes (the same warm beige as the Written hub in light mode). */
 @Composable
@@ -155,9 +155,9 @@ fun FocusHomeScreen(vm: SlateViewModel, onBack: () -> Unit, onOpen: (String) -> 
             item(key = "label-common") { FocusLabel("সব গ্রুপের জন্য") }
             items(tabs.filter { it.n == 0 }, key = { it.id }) { t ->
                 FocusEntry(if (t.id == "q") Icons.Filled.FormatQuote else GROUP_ICON[0],
-                    if (t.id == "q") TopicColors.of(6, dark) else MaterialTheme.colorScheme.primary, t.title, null) { onOpen(t.id) }
+                    if (t.id == "q") TopicColors.of(6, dark, soft = true) else MaterialTheme.colorScheme.primary, t.title, null) { onOpen(t.id) }
             }
-            item(key = "data") { FocusEntry(Icons.Filled.Storage, TopicColors.of(8, dark), "ডাটা", null, onData) }
+            item(key = "data") { FocusEntry(Icons.Filled.Storage, TopicColors.of(8, dark, soft = true), "ডাটা", null, onData) }
             item(key = "label-groups") {
                 Column(Modifier.padding(top = 14.dp)) { FocusLabel("গ্রুপ") }
             }

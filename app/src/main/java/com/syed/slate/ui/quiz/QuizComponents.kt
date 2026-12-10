@@ -28,7 +28,6 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material3.AlertDialog
@@ -151,7 +150,7 @@ fun ExplanationBox(module: ModuleId, html: String, correct: Boolean?, modifier: 
     }
 }
 
-/** Nailed / Important / Weak / Note for one question; Weak only appears once a question is Important and not Nailed. */
+/** Important / Weak / Note for one question; Weak only appears once a question is Important. */
 @Composable
 fun FlagBar(flag: Flag, uid: String, progress: ProgressRepository, modifier: Modifier = Modifier, labels: Boolean = false, itemId: String? = null, onDeleted: () -> Unit = {}, onTopicEdit: (() -> Unit)? = null, topicLabel: String = "Topic") {
     val p = LocalPalette.current
@@ -163,9 +162,8 @@ fun FlagBar(flag: Flag, uid: String, progress: ProgressRepository, modifier: Mod
     class Spec(val icon: ImageVector, val label: String, val on: Boolean, val color: Color, val secondary: Boolean, val glow: Boolean = false, val onClick: () -> Unit)
     val primary = MaterialTheme.colorScheme.primary
     val specs = buildList {
-        add(Spec(Icons.Filled.Star, if (flag.nailed) "Nailed!" else "Nail It", flag.nailed, p.ok, false) { progress.update(uid, FlagRules::toggleNailed) })
         add(Spec(Icons.Filled.Bookmark, if (flag.important) "Saved!" else "Important", flag.important, p.imp, false) { progress.update(uid, FlagRules::toggleImportant) })
-        if (flag.important && !flag.nailed) {
+        if (flag.important) {
             add(Spec(Icons.Filled.LocalFireDepartment, if (flag.weak) "Weak!" else "Weak", flag.weak, p.warn, false) { progress.update(uid, FlagRules::toggleWeak) })
         }
         // Hidden by default: a note is read through the chip (peek sheet), or written straight away when there is none yet.
@@ -200,7 +198,7 @@ fun FlagBar(flag: Flag, uid: String, progress: ProgressRepository, modifier: Mod
     } else {
         // Quiz: a full-width action bar, one equal slot per action with the icon above its label. It lines up with the
         // answer cards, always fits on one line, and keeps its shape when Weak appears or disappears; the label size only
-        // steps down if a label would not fit its slot (six actions on a narrow phone).
+        // steps down if a label would not fit its slot (five actions on a narrow phone).
         val measurer = rememberTextMeasurer()
         val density = LocalDensity.current
         val base = MaterialTheme.typography.labelMedium

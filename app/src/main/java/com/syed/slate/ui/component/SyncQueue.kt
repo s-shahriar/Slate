@@ -288,7 +288,7 @@ fun SyncQueueSheet(m: ModuleServices, online: Boolean, onDismiss: () -> Unit) {
                     Text("Nothing waiting", style = MaterialTheme.typography.titleMedium)
                     Text(
                         if (savedAt > 0) "Last change saved ${ago(savedAt)}."
-                        else "Nail, important, weak, highlight, delete, Recycle Bin and topic / sub-topic changes show up here until they reach the server.",
+                        else "Important, weak, highlight, delete, Recycle Bin and topic / sub-topic changes show up here until they reach the server.",
                         style = MaterialTheme.typography.bodyMedium, color = p.text3, textAlign = TextAlign.Center,
                     )
                 }
@@ -385,7 +385,7 @@ private fun describeFlag(p: com.syed.slate.ui.theme.Palette, patch: Map<String, 
     }
     val text = parts.joinToString(" · ").ifEmpty { "Note saved" }
     return when {
-        nailed != null -> Look(if (nailed) Icons.Filled.Star else Icons.Filled.StarBorder, if (nailed) p.ok else p.text3, text)
+        nailed != null -> Look(if (nailed) Icons.Filled.Star else Icons.Filled.StarBorder, if (nailed) p.nail else p.text3, text)
         weak == true || (weak == false && important == null) -> Look(Icons.Filled.LocalFireDepartment, if (weak == true) p.warn else p.text3, text)
         important != null -> Look(if (important) Icons.Filled.Bookmark else Icons.Filled.BookmarkRemove, if (important) p.imp else p.text3, text)
         else -> Look(Icons.Filled.EditNote, p.text3, text)

@@ -19,6 +19,10 @@ class Palette(
     val primary: Color, val onPrimary: Color, val primaryContainer: Color, val onPrimaryContainer: Color,
     val outline: Color,
     val ok: Color, val bad: Color, val warn: Color, val info: Color, val imp: Color,
+    /** The Nailed marker. Green (= ok) everywhere except General, whose Mint Pine theme is itself green (gold there). */
+    val nail: Color = ok,
+    /** Calmer topic colours in dark mode (General's Mint Pine: the user found the greens loud at night). */
+    val softTopics: Boolean = false,
 )
 
 /** True for the dark variants (their backgrounds are near-black). */
@@ -45,20 +49,22 @@ object Palettes {
         ok = c(0x86C08F), bad = c(0xE38C74), warn = c(0xEDA15C), info = c(0x7FB6C6), imp = c(0xB39DE6),
     )
 
-    // ── General module: marigold, from general-quiz ──────────────────────
+    // ── General module: Mint Pine (2026-12-10), from general-quiz ──────────
+    // The theme is green, so Nailed is gold here (nail) to stay apart from it; correct answers keep the green ok.
     val generalLight = Palette(
-        bg = c(0xF4F0E9), surface = c(0xFFFDF9), elevated = c(0xF2EDE4),
-        text = c(0x110D08), text2 = c(0x383025), text3 = c(0x5F5446),
-        primary = c(0xA86F17), onPrimary = c(0xFBF3E4), primaryContainer = c(0xF1E3C4), onPrimaryContainer = c(0x4A3B29),
-        outline = c(0xDDD3C3),
-        ok = c(0x4F8A5B), bad = c(0xC1553F), warn = c(0xB8691E), info = c(0x3F7A8C), imp = c(0x7657A6),
+        bg = c(0xDDE6E1), surface = c(0xFAFCFB), elevated = c(0xE7EEEA),
+        text = c(0x050D09), text2 = c(0x23332B), text3 = c(0x4B5E54),
+        primary = c(0x2C7B5A), onPrimary = c(0xFFFFFF), primaryContainer = c(0xCFE6DA), onPrimaryContainer = c(0x123828),
+        outline = c(0xC6D4CC),
+        ok = c(0x4F8A5B), bad = c(0xC1553F), warn = c(0xB8691E), info = c(0x3F7A8C), imp = c(0x7657A6), nail = c(0xB07D12),
     )
     val generalDark = Palette(
-        bg = c(0x161310), surface = c(0x1F1B16), elevated = c(0x29241E),
-        text = c(0xFFFDF8), text2 = c(0xEDE6DA), text3 = c(0xC4B9A8),
-        primary = c(0xF0BA66), onPrimary = c(0x231A0B), primaryContainer = c(0x4D3A14), onPrimaryContainer = c(0xF6DFB0),
-        outline = c(0x3A342B),
-        ok = c(0x86C08F), bad = c(0xE38C74), warn = c(0xEDA15C), info = c(0x7FB6C6), imp = c(0xB39DE6),
+        bg = c(0x0A100D), surface = c(0x121A16), elevated = c(0x1B2520),
+        text = c(0xFFFFFF), text2 = c(0xE6EDE9), text3 = c(0xB4C4BB),
+        primary = c(0x86BBA1), onPrimary = c(0x0C2419), primaryContainer = c(0x1F4B37), onPrimaryContainer = c(0xCFEFDF),
+        outline = c(0x26332C),
+        ok = c(0x86C08F), bad = c(0xE38C74), warn = c(0xEDA15C), info = c(0x7FB6C6), imp = c(0xB39DE6), nail = c(0xE6B54A),
+        softTopics = true,
     )
 
     // ── ICT module: blue, from ict-quiz ──────────────────────────────────
@@ -89,7 +95,8 @@ val LocalPalette = staticCompositionLocalOf { Palettes.shellLight }
 
 /** Highlight marker colours, shared by both modules (they match the web apps). */
 @Immutable
-class HighlightColors(val fill: Color, val edge: Color)
+/** [ink]: the text colour on the fill (dark mode only: solid fills take dark ink, like a real highlighter). */
+class HighlightColors(val fill: Color, val edge: Color, val ink: Color? = null)
 
 object Highlights {
     private fun rgba(hex: Long, a: Float) = Color(0xFF000000 or hex).copy(alpha = a)
@@ -99,11 +106,12 @@ object Highlights {
         "rose" -> HighlightColors(rgba(0xD65C80, .30f), c(0xB8506E))
         else -> HighlightColors(rgba(0x805EBE, .28f), c(0x7657A6))
     }
-    // Dark tints raised from .30–.34 (as on the web): on the dark surfaces a marked phrase was barely visible.
+    // Dark mode (2026-12-10): solid, bright-ish fills with dark ink, like a highlighter pen — a translucent pastel under
+    // near-white text came out muddy and blurred on the dark ground. Same colours as the web's dark --hl-*.
     fun dark(name: String) = when (name) {
-        "mint" -> HighlightColors(rgba(0x6CBF96, .46f), c(0x6CBF96))
-        "amber" -> HighlightColors(rgba(0xE8B964, .44f), c(0xE3B566))
-        "rose" -> HighlightColors(rgba(0xE58AA3, .44f), c(0xE58AA3))
-        else -> HighlightColors(rgba(0xB39DE6, .46f), c(0xB39DE6))
+        "mint" -> HighlightColors(c(0x8FD0AA), c(0x2E7A52), c(0x101411))
+        "amber" -> HighlightColors(c(0xF0C76A), c(0xA8760F), c(0x101411))
+        "rose" -> HighlightColors(c(0xEFA3B6), c(0xB14A66), c(0x101411))
+        else -> HighlightColors(c(0xC2B0F0), c(0x6A4FB0), c(0x101411))
     }
 }
