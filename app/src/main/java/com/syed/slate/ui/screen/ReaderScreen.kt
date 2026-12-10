@@ -177,6 +177,9 @@ fun ReaderScreen(
         }
     }
 
+    // The MCQ lists' "show all answers" switch (shared with the MCQ module), offered when this page lists MCQ cards.
+    val hasMcq = remember(visible) { visible.any { it.isQuizzable } }
+    var showAnswers by remember { mutableStateOf(vm.boolPref(com.syed.slate.ui.component.SHOW_ANSWERS_PREF)) }
     val rows = remember(visible, segment, all, flags) {
         val layout = LongForm.layout(visible)
         buildList {
@@ -251,6 +254,9 @@ fun ReaderScreen(
                 title = { BarTitle(subName ?: segName ?: name, style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
                 actions = {
+                    if (hasMcq) com.syed.slate.ui.component.ShowAnswersButton(showAnswers) {
+                        showAnswers = !showAnswers; vm.setBoolPref(com.syed.slate.ui.component.SHOW_ANSWERS_PREF, showAnswers)
+                    }
                     if (short) IconButton(onClick = { cover = !cover }) {
                         Icon(if (cover) Icons.Filled.Visibility else Icons.Filled.VisibilityOff, if (cover) "Show answers" else "Cover answers",
                             tint = if (cover) MaterialTheme.colorScheme.primary else androidx.compose.material3.LocalContentColor.current)
@@ -339,7 +345,7 @@ fun ReaderScreen(
                     // answered by tapping an option, with Nail / Important / Weak / Note / Delete as in MCQ.
                     is ListRow.Card -> if (r.item.isQuizzable) StudyCard(
                         module = id, item = r.item, flag = flags[r.item.uid] ?: Flag(), progress = m.progress,
-                        number = r.number, highlighted = r.item.uid == focus,
+                        number = r.number, highlighted = r.item.uid == focus, showAnswer = showAnswers,
                     ) else LongCard(
                         item = r.item, number = r.number, open = r.item.uid in open || r.item.id in open,
                         flag = flags[r.item.uid] ?: Flag(), progress = m.progress,

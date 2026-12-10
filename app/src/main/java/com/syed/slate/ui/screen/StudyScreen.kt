@@ -92,6 +92,7 @@ fun StudyScreen(
     var bySub by rememberSaveable { mutableStateOf(initialSub != null) }
     var activeSub by rememberSaveable { mutableStateOf(initialSub) }
     var switcher by remember { mutableStateOf(false) }
+    var showAnswers by remember { mutableStateOf(vm.boolPref(com.syed.slate.ui.component.SHOW_ANSWERS_PREF)) }
     val haystacks = remember(all) { all.associate { it.id to SearchText.haystack(it) } }
     val tokens = SearchText.tokens(query)
 
@@ -187,7 +188,12 @@ fun StudyScreen(
             SlateTopBar(
                 title = { BarTitle(name, style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
-                actions = { com.syed.slate.ui.component.TopicSwitchButton { switcher = true } },
+                actions = {
+                    com.syed.slate.ui.component.ShowAnswersButton(showAnswers) {
+                        showAnswers = !showAnswers; vm.setBoolPref(com.syed.slate.ui.component.SHOW_ANSWERS_PREF, showAnswers)
+                    }
+                    com.syed.slate.ui.component.TopicSwitchButton { switcher = true }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
@@ -232,7 +238,7 @@ fun StudyScreen(
                 }
                 val first = page.coerceAtMost(pages - 1) * PAGE
                 itemsIndexed(shown, key = { _, item -> item.id }) { i, item ->
-                    StudyCard(id, item, item.uid?.let(flags::get) ?: Flag(), m.progress, highlighted = item.uid == focus, number = first + i + 1,
+                    StudyCard(id, item, item.uid?.let(flags::get) ?: Flag(), m.progress, highlighted = item.uid == focus, number = first + i + 1, showAnswer = showAnswers,
                         onLiveMcqEdit = if (group == "livemcq" && LivemcqAdmin.isOwner(session?.userId)) { it -> editItem = it } else null)
                 }
                 // A new page starts at its first question, not wherever the old one was scrolled to.

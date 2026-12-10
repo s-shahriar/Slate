@@ -56,12 +56,14 @@ fun StudyCard(
     number: Int? = null,
     /** Owner-only, LiveMCQ-only: opens the per-card topic / sub-topic fix (the web's QuestionEditButton). */
     onLiveMcqEdit: ((Item) -> Unit)? = null,
+    /** The list's "show all answers" mode: the correct option is marked without a pick; the explanation stays folded. */
+    showAnswer: Boolean = false,
 ) {
     val p = LocalPalette.current
     var selected by rememberSaveable(item.id) { mutableStateOf<String?>(null) }
     var explOpen by rememberSaveable(item.id) { mutableStateOf(false) }
     val correct = item.correctAnswer
-    val revealed = selected != null
+    val revealed = selected != null || showAnswer
     // Hiding first brings the question back into view, then folds the answer away below it. Folding a tall
     // explanation while scrolled past it used to drop the reader onto question N+1 or N+2.
     val questionTop = remember { BringIntoViewRequester() }
@@ -116,7 +118,8 @@ fun StudyCard(
             com.syed.slate.ui.component.HandMirror {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     if (expl != null && !explOpen) TextButton(onClick = { explOpen = true }) { Text("ব্যাখ্যা দেখাও") }
-                    else TextButton(onClick = hide) { Text("লুকাও") }
+                    // In show-all mode the answer itself stays; লুকাও only folds an open explanation.
+                    else if (!showAnswer || explOpen) TextButton(onClick = hide) { Text("লুকাও") }
                 }
             }
         }
