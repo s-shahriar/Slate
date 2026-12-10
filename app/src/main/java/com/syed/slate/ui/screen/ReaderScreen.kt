@@ -178,7 +178,6 @@ fun ReaderScreen(
     }
 
     // The MCQ lists' "show all answers" switch (shared with the MCQ module), offered when this page lists MCQ cards.
-    val hasMcq = remember(visible) { visible.any { it.isQuizzable } }
     var showAnswers by remember { mutableStateOf(vm.boolPref(com.syed.slate.ui.component.SHOW_ANSWERS_PREF)) }
     val rows = remember(visible, segment, all, flags) {
         val layout = LongForm.layout(visible)
@@ -212,6 +211,8 @@ fun ReaderScreen(
             }
         }
     }
+    // Only a page that lists MCQ cards (not a folder of topics) offers the toggle.
+    val hasMcq = rows.any { it is ListRow.Card && it.item.isQuizzable }
 
     // Deep link from search: a segmented question is not on the topic page, so go to its segment first;
     // then open the card and scroll to it.
