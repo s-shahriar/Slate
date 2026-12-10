@@ -111,13 +111,15 @@ async function math() {
       card.setAttribute('data-uid', uid);
       card.setAttribute('data-hl-root', uid);
       tagMathBlocks(card, mathUidOfText);
+      tagMathRows(card, mathUidOfText, uid);
     });
     tagMathExtras(document.getElementById('root'), mathUidOfText);`)
   rows.general.push({ kind: 'web', key: 'math', sort_order: 0, payload: { sections: mod.sections, html: body } })
   const cards = (body.match(/data-uid="/g) || []).length
   const extras = (body.match(/data-hl-root="/g) || []).length - cards
   const blocks = (body.match(/data-hl-block="/g) || []).length
-  console.log(`math: ${mod.sections.length} sections, ${cards} markable cards + ${extras} other highlight roots, ${blocks} highlight blocks, ${(body.length / 1024).toFixed(0)} KB`)
+  const rowStars = (body.match(/data-row-uid="/g) || []).length
+  console.log(`math: ${mod.sections.length} sections, ${cards} markable cards (${rowStars} single-formula stars) + ${extras} other highlight roots, ${blocks} highlight blocks, ${(body.length / 1024).toFixed(0)} KB`)
 }
 
 // ── English notes (general-quiz) ─────────────────────────────────────────────
@@ -158,7 +160,7 @@ async function english() {
 async function equations() {
   const entry = `
     import { renderToStaticMarkup } from 'react-dom/server'
-    import { CompareTable, CoverProvider, EqRow, IMP_CSS, ImpStar, Mem, Symbols } from '${IQ}/src/components/equation/EquationHelpers.jsx'
+    import { CompareTable, CoverProvider, EqRow, IMP_CSS, ImpStar, Mem, RowStarCtx, Symbols } from '${IQ}/src/components/equation/EquationHelpers.jsx'
     import { DIAGRAMS } from '${IQ}/src/components/equation/diagrams/index.js'
     import cn from '${IQ}/src/data/equation/computer_network.js'
     import os from '${IQ}/src/data/equation/operating_system.js'
@@ -177,6 +179,7 @@ async function equations() {
             <div><h2 className="eq-group-title">{g.title}</h2>{g.sub && <p className="eq-group-sub">{g.sub}</p>}</div>
             <ImpStar on={false} />
           </header>
+          <RowStarCtx.Provider value={{ important: new Set(), uidOf: (k) => uidFor('equation', topic + '/' + g.id + '/' + k), toggle() {} }}>
           <div className="eq-card" data-hl-root={uidFor('equation', topic + '/' + g.id)}>
             {Diagram && (<figure className="eq-diagram"><div className="eq-diagram-scroll"><Diagram /></div>
               {g.caption && <figcaption data-hl-block="caption">{g.caption}</figcaption>}</figure>)}
@@ -185,6 +188,7 @@ async function equations() {
             <div className="eq-list">{g.equations.map(eq => <EqRow key={eq.name} eq={eq} hl={hl} />)}</div>
             {g.mnemonic && <Mem><span data-hl-block="mnemonic">{g.mnemonic}</span></Mem>}
           </div>
+          </RowStarCtx.Provider>
         </section>
       )
     }

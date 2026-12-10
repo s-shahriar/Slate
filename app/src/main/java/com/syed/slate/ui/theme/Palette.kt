@@ -99,10 +99,11 @@ object Highlights {
         "rose" -> HighlightColors(rgba(0xD65C80, .30f), c(0xB8506E))
         else -> HighlightColors(rgba(0x805EBE, .28f), c(0x7657A6))
     }
+    // Dark tints raised from .30–.34 (as on the web): on the dark surfaces a marked phrase was barely visible.
     fun dark(name: String) = when (name) {
-        "mint" -> HighlightColors(rgba(0x6CBF96, .32f), c(0x6CBF96))
-        "amber" -> HighlightColors(rgba(0xE8B964, .34f), c(0xE3B566))
-        "rose" -> HighlightColors(rgba(0xE58AA3, .30f), c(0xE58AA3))
-        else -> HighlightColors(rgba(0xB39DE6, .30f), c(0xB39DE6))
+        "mint" -> HighlightColors(rgba(0x6CBF96, .46f), c(0x6CBF96))
+        "amber" -> HighlightColors(rgba(0xE8B964, .44f), c(0xE3B566))
+        "rose" -> HighlightColors(rgba(0xE58AA3, .44f), c(0xE58AA3))
+        else -> HighlightColors(rgba(0xB39DE6, .46f), c(0xB39DE6))
     }
 }

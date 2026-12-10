@@ -1128,8 +1128,32 @@
 
 /* Filter mode: show only marked cards, drop empty sections and page chrome. */
 .mf-important-only .mf-sec-picker { display: none; }
-.mf-important-only .mf-card:not(.is-important) { display: none; }
-.mf-important-only .mf-section:not(:has(.mf-card.is-important)) { display: none; }
+/* A card shows when it or one of its formulas is starred; a card with only starred formulas shows its title and those. */
+.mf-important-only .mf-card:not(.is-important):not(:has(.is-important)) { display: none; }
+.mf-important-only .mf-section:not(:has(.is-important)) { display: none; }
+.mf-important-only .mf-card:not(.is-important) [data-row-uid]:not(.is-important) { display: none; }
+.mf-important-only .mf-card:not(.is-important) > :not(.mf-card-title):not(.mf-imp-btn):not(.is-important):not(:has(.is-important)) { display: none; }
+
+/* One formula's own star (lib/mathHighlight.js tagMathRows). */
+[data-row-uid]:not(tr) { position: relative; padding-right: 30px !important; }
+.mf-cmp-table tr[data-row-uid] > :first-child { position: relative; padding-right: 26px; }
+.mf-row-imp {
+  position: absolute; top: 4px; right: 4px; z-index: 1;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; padding: 0; border-radius: 6px; cursor: pointer;
+  background: transparent; border: 1px solid transparent; color: var(--text-3); opacity: .55;
+  transition: color .15s ease, opacity .15s ease, background .15s ease;
+  filter: none !important; pointer-events: auto !important;
+}
+.mf-row-imp:hover { opacity: 1; color: var(--imp); }
+.mf-row-imp.on {
+  opacity: 1; color: var(--imp);
+  background: color-mix(in srgb, var(--imp) 12%, transparent);
+  border-color: color-mix(in srgb, var(--imp) 40%, transparent);
+}
+.mf-row-imp.on svg { fill: currentColor; }
+[data-row-uid].is-important:not(tr) { box-shadow: inset 3px 0 0 var(--imp); }
+.mf-cmp-table tr.is-important > :first-child { box-shadow: inset 3px 0 0 var(--imp); }
 
 /* Empty state when Important-only is on but nothing is marked yet. */
 .mf-empty-important {

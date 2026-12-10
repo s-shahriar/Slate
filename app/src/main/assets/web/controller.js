@@ -53,6 +53,22 @@
       var b = c.querySelector(':scope > .mf-imp-btn, :scope > .eq-group-head > .eq-imp-btn');
       if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
     }
+    // One formula on its own: equation rows, table rows, math formula boxes. Its star sits inside the row.
+    var rows = document.querySelectorAll('[data-row-uid]');
+    for (var k = 0; k < rows.length; k++) {
+      var r = rows[k], ron = !!set[r.getAttribute('data-row-uid')];
+      r.classList.toggle('is-important', ron);
+      var rb = r.querySelector('.eq-row-imp, .mf-row-imp');
+      if (rb) { rb.classList.toggle('on', ron); rb.setAttribute('aria-pressed', ron ? 'true' : 'false'); }
+    }
+    // A table section's heading stays with its starred rows in Important-only.
+    var heads = document.querySelectorAll('tr[data-sec-head]');
+    for (var h = 0; h < heads.length; h++) {
+      var hd = heads[h], tb = hd.closest('table'), name = hd.getAttribute('data-sec-head'), any = false;
+      var mine = tb ? tb.querySelectorAll('tr[data-sec].is-important') : [];
+      for (var q = 0; q < mine.length; q++) if (mine[q].getAttribute('data-sec') === name) { any = true; break; }
+      hd.classList.toggle('sec-on', any);
+    }
   };
 
   window.setImportantOnly = function (on) {
@@ -70,6 +86,14 @@
   document.addEventListener('click', function (e) {
     var t = e.target;
     if (!t || !t.closest) return;
+    var rowStar = t.closest('.eq-row-imp, .mf-row-imp');
+    if (rowStar) {
+      var row = rowStar.closest('[data-row-uid]');
+      var ruid = row && row.getAttribute('data-row-uid');
+      if (ruid && window.Slate) window.Slate.toggleImportant(ruid);
+      e.preventDefault(); e.stopPropagation();
+      return;
+    }
     var star = t.closest('.mf-imp-btn, .eq-imp-btn');
     if (star) {
       var card = star.closest('.mf-card, .eq-group');

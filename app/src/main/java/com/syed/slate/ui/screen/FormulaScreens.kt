@@ -185,8 +185,8 @@ private fun MathFormulasContent(
                     onMark = { _, ids, color -> ctl?.target = com.syed.slate.ui.highlight.HlTarget.Edit(owner, ids, color) { } },
                 )
                 if (importantOnly && important.isEmpty()) Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("এখনো কোনো কার্ড Important হিসেবে সেভ করা হয়নি।", style = MaterialTheme.typography.titleMedium)
-                    Text("যেকোনো কার্ডের কোণায় ⭐ বাটনে ক্লিক করে Important করুন।", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, color = p.text3)
+                    Text("এখনো কিছু Important হিসেবে সেভ করা হয়নি।", style = MaterialTheme.typography.titleMedium)
+                    Text("পুরো কার্ডের জন্য কোণার ⭐, একটি সূত্রের জন্য সেই সূত্রের পাশের ছোট ⭐।", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, color = p.text3)
                 }
             }
         }
@@ -286,17 +286,20 @@ private fun EquationContent(vm: SlateViewModel, topic: EquationTopic, html: Stri
                     onMark = { _, ids, color -> ctl?.target = com.syed.slate.ui.highlight.HlTarget.Edit(owner, ids, color) { } },
                 )
                 if (importantOnly && important.isEmpty()) Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("এই topic-এ এখনো কোনো group Important হিসেবে সেভ করা হয়নি।", style = MaterialTheme.typography.titleMedium)
-                    Text("যেকোনো group-এর শিরোনামের ডান পাশে ⭐ বাটনে ক্লিক করে Important করুন।", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, color = p.text3)
+                    Text("এই topic-এ এখনো কিছু Important হিসেবে সেভ করা হয়নি।", style = MaterialTheme.typography.titleMedium)
+                    Text("পুরো group-এর জন্য শিরোনামের ডান পাশের ⭐, একটি সূত্রের জন্য সেই সূত্রের পাশের ছোট ⭐।", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, color = p.text3)
                 }
             }
         }
     }
 }
 
-/** The group uids a pre-rendered equation page carries (uidFor('equation', '<topic>/<group id>'), the key the web stars). */
+/**
+ * Every uid a pre-rendered equation page can star: each group (uidFor('equation', '<topic>/<group id>')) and each of its
+ * formulas on its own (data-row-uid, '<topic>/<group id>/eq:<name>' or '/tbl:<label>') — the keys the web stars.
+ */
 internal fun equationGroupUids(html: String): Set<String> =
-    Regex("data-uid=\"([^\"]+)\"").findAll(html).map { it.groupValues[1] }.toSet()
+    Regex("data-(?:row-)?uid=\"([^\"]+)\"").findAll(html).map { it.groupValues[1] }.toSet()
 
 /** ICT » Equation » Important: every starred group from every topic, one topic page at a time (filtered to its stars). */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -336,8 +339,8 @@ fun EquationImportantScreen(vm: SlateViewModel, onBack: () -> Unit) {
         Column(Modifier.fillMaxSize().padding(pad)) {
             if (current == null) {
                 Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("এখনো কোনো equation group Important হিসেবে সেভ করা হয়নি।", style = MaterialTheme.typography.titleMedium)
-                    Text("যেকোনো topic খুলে group-এর শিরোনামের ডান পাশে ⭐ চাপো — সব topic-এর Important group এখানে আসবে।", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, color = p.text3)
+                    Text("এখনো কোনো equation Important হিসেবে সেভ করা হয়নি।", style = MaterialTheme.typography.titleMedium)
+                    Text("যেকোনো topic খুলে পুরো group-এর জন্য শিরোনামের ⭐, একটি সূত্রের জন্য তার পাশের ছোট ⭐ চাপো — সব topic-এর Important এখানে আসবে।", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, color = p.text3)
                 }
                 return@Column
             }
