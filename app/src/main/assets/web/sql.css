@@ -433,3 +433,22 @@
 .sl-schema::-webkit-scrollbar { display: none; }
 .sl-schema-row { white-space: nowrap; }
 .sl-schema-t { color: var(--sl-outer); font-weight: 600; }
+/* Eye mode on the query panel (sql.js): the buttons replace the window dots and file name while it is on. */
+.sl-root .sl-eye, .sl-root .sl-cv {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; height: 32px; border-radius: 8px;
+  border: 1px solid var(--sl-line); background: var(--sl-surface); color: var(--sl-ink-2); font-size: 13px; font-weight: 600; white-space: nowrap;
+}
+.sl-root .sl-eye { width: 34px; margin-left: auto; }
+.sl-root .sl-cv { display: none; padding: 0 10px; }
+.sl-root .sl-cv:disabled { opacity: .45; }
+.sl-cv-count { display: none; margin-right: auto; font-family: var(--sl-mono); font-size: 13px; font-weight: 700; color: var(--imp); }
+.is-covering .sl-dot, .is-covering .sl-editor-name { display: none; }
+.is-covering .sl-cv-count { display: inline; }
+.sl-root .is-covering .sl-cv { display: inline-flex; }
+.sl-root .is-covering .sl-cv-next:not(:disabled) { color: var(--sl-on); background: var(--imp); border-color: var(--imp); }
+.sl-root .is-covering .sl-eye { margin-left: 0; color: var(--imp); border-color: color-mix(in srgb, var(--imp) 40%, transparent); background: color-mix(in srgb, var(--imp) 12%, transparent); }
+.sl-line.is-hidden { cursor: pointer; }
+.sl-line.is-hidden .sl-lc { border-radius: 3px; background: color-mix(in srgb, var(--imp) 7%, transparent); user-select: none; -webkit-user-select: none; }
+.sl-line.is-hidden .sl-lc, .sl-line.is-hidden .sl-lc .token {
+  color: transparent !important; text-shadow: 0 0 7px color-mix(in srgb, var(--sl-editor-ink) 70%, transparent);
+}
