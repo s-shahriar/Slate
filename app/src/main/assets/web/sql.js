@@ -96,7 +96,7 @@
 })();
 
 /* Eye mode on the query panel only (port of ict-quiz SqlMode.jsx QueryPanel — keep them in step): every line of the query
-   is blurred; a tap opens one line, "পরের লাইন" walks them in order. Starts off on every lesson; a switched version starts
+   is blurred; a tap opens one line, "পরের লাইন" walks them in the order the query runs. Starts off on every lesson; a switched version starts
    covered again. A line holding only brackets is the frame and stays visible. */
 (function () {
   var on = false;
@@ -105,8 +105,61 @@
   var EYE_OFF = ICON + '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/></svg>';
   var AGAIN = ICON + '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>';
 
+  // Copy of ict-quiz src/lib/sqlOrder.js: subquery first, then FROM / JOIN → WHERE → GROUP BY → HAVING → SELECT → ORDER BY → LIMIT.
+  function sqlRunOrder(query) {
+    const RANK = { FROM: 0, WHERE: 1, GROUP: 2, HAVING: 3, SELECT: 4, ORDER: 5, LIMIT: 6 }
+    const rows = String(query).split('\n')
+    const toks = []
+    rows.forEach((row, line) => {
+      const code = row.replace(/'[^']*'/g, "''").replace(/--.*$/, '')
+      for (const m of code.matchAll(/[A-Za-z_]\w*|[^\s\w]|\d+/g)) toks.push({ t: m[0], u: m[0].toUpperCase(), line })
+    })
+    let at = 0
+    // Reads one SELECT block: its clauses, each with its own lines and the subqueries inside it.
+    const block = () => {
+      const from = at, clauses = []
+      let depth = 0, cur = null
+      while (at < toks.length) {
+        const k = toks[at]
+        if (k.t === ')' && depth === 0) break
+        if (depth === 0 && k.u in RANK) clauses.push(cur = { rank: RANK[k.u], lines: [], subs: [], own: [] })
+        if (cur) { cur.lines.push(k.line); cur.own.push(k) }
+        at++
+        if (k.t === '(') {
+          if (toks[at]?.u === 'SELECT') { cur?.subs.push(block()); if (at < toks.length) { cur?.lines.push(toks[at].line); at++ } } else depth++
+        } else if (k.t === ')') depth--
+      }
+      // Correlated: it uses a table name that it does not define itself.
+      const own = toks.slice(from, at), known = new Set()
+      own.forEach((k, i) => {
+        if (k.u !== 'FROM' && k.u !== 'JOIN' && k.u !== 'AS') return
+        if (own[i + 1]) known.add(own[i + 1].t)
+        if (k.u !== 'AS' && own[i + 2]) known.add(own[i + 2].t)
+      })
+      const correlated = own.some((k, i) => own[i + 1]?.t === '.' && !known.has(k.t))
+      return { clauses: clauses.sort((a, b) => a.rank - b.rank), correlated }
+    }
+    const order = new Set()
+    const walk = (b, held) => {
+      const derived = new Set()
+      b.clauses.forEach(c => { if (c.rank === 0 && c.subs.length) c.own.forEach((k, i) => { if (k.u === 'AS' && c.own[i + 1]) derived.add(c.own[i + 1].t) }) })
+      const waits = c => c.rank === 3 || (c.rank === 1 && c.own.some((k, i) => c.own[i + 1]?.t === '.' && derived.has(k.t)))
+      b.clauses.forEach(c => c.subs.forEach(s => { if (!s.correlated) walk(s, waits(c) ? [...held, ...c.own.filter(k => /\w/.test(k.t)).map(k => k.line)] : held) }))
+      b.clauses.forEach(c => {
+        c.subs.forEach(s => { if (s.correlated) walk(s, held) })
+        c.lines.forEach(l => { if (!held.includes(l)) order.add(l) })
+      })
+    }
+    walk(block(), [])
+    // A line holding only brackets is the frame: it is never covered, so it is not in the order.
+    rows.forEach((_, i) => order.add(i))
+    return [...order].filter(i => /[^\s();]/.test(rows[i]))
+  }
+
   function lines(ed) {
-    return [].filter.call(ed.querySelectorAll('.sl-line'), function (l) { return /[^\s();]/.test(l.querySelector('.sl-lc').textContent); });
+    var all = ed.querySelectorAll('.sl-line');
+    var text = [].map.call(all, function (l) { return l.querySelector('.sl-lc').textContent; }).join('\n');
+    return sqlRunOrder(text).map(function (i) { return all[i]; });
   }
   function paint(ed) {
     var all = lines(ed), left = ed.querySelectorAll('.sl-line.is-hidden').length;
@@ -131,7 +184,7 @@
     if (ev.target.closest('.sl-eye')) { on = !on; each(function (e) { cover(e, on); }); return; }
     if (ev.target.closest('.sl-cv-all')) return cover(ed, false);
     if (ev.target.closest('.sl-cv-again')) return cover(ed, true);
-    var line = ev.target.closest('.sl-cv-next') ? ed.querySelector('.sl-line.is-hidden') : ev.target.closest('.sl-line.is-hidden');
+    var line = ev.target.closest('.sl-cv-next') ? lines(ed).filter(function (l) { return l.classList.contains('is-hidden'); })[0] : ev.target.closest('.sl-line.is-hidden');
     if (line) { line.classList.remove('is-hidden'); paint(ed); }
   });
 
