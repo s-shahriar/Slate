@@ -447,8 +447,25 @@
 .sl-root .is-covering .sl-cv { display: inline-flex; }
 .sl-root .is-covering .sl-cv-next:not(:disabled) { color: var(--sl-on); background: var(--imp); border-color: var(--imp); }
 .sl-root .is-covering .sl-eye { margin-left: 0; color: var(--imp); border-color: color-mix(in srgb, var(--imp) 40%, transparent); background: color-mix(in srgb, var(--imp) 12%, transparent); }
-.sl-line.is-hidden { cursor: pointer; }
-.sl-line.is-hidden .sl-lc { border-radius: 3px; background: color-mix(in srgb, var(--imp) 7%, transparent); user-select: none; -webkit-user-select: none; }
-.sl-line.is-hidden .sl-lc, .sl-line.is-hidden .sl-lc .token {
+.sl-cv-hidden { cursor: pointer; border-radius: 3px; background: color-mix(in srgb, var(--imp) 7%, transparent); user-select: none; -webkit-user-select: none; }
+.sl-editor .sl-cv-hidden, .sl-editor .sl-cv-hidden .token {
   color: transparent !important; text-shadow: 0 0 7px color-mix(in srgb, var(--sl-editor-ink) 70%, transparent);
 }
+
+/* ── Light theme: content sits on white cards and the bars are white, like the Written / Equation tabs. ── */
+:root:not([data-theme="dark"]) .sl-question { border-left-color: var(--accent); }
+:root:not([data-theme="dark"]) .sl-concept { background: var(--sl-surface); }
+:root:not([data-theme="dark"]) .sl-schema {
+  margin-left: 0; margin-right: 0; padding: 9px 14px; border-radius: 12px;
+  background: var(--sl-surface); border: 1px solid var(--sl-line); box-shadow: var(--sl-shadow);
+}
+:root:not([data-theme="dark"]) .sl-data-toggle { background: var(--sl-surface); }
+:root:not([data-theme="dark"]) .sl-data[open] {
+  padding: 12px 14px 14px; border-radius: 12px;
+  background: var(--sl-surface); border: 1px solid var(--sl-line); box-shadow: var(--sl-shadow);
+}
+:root:not([data-theme="dark"]) .sl-data[open] .sl-data-toggle { background: var(--sl-surface-2); }
+:root:not([data-theme="dark"]) .sl-vers { background: var(--sl-surface); }
+:root:not([data-theme="dark"]) .sl-ver.is-on { background: var(--accent-light); box-shadow: none; }
+:root:not([data-theme="dark"]) .sl-ver.is-on.is-pref { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--sl-rewrite) 55%, transparent); }
+@media (max-width: 420px) { :root:not([data-theme="dark"]) .sl-schema { padding: 8px 7px; font-size: 11.4px; } }
