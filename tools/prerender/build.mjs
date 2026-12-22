@@ -167,9 +167,10 @@ async function equations() {
     import tc from '${IQ}/src/data/equation/telecommunication.js'
     import dsa from '${IQ}/src/data/equation/dsa.js'
     import mp from '${IQ}/src/data/equation/microprocessor.js'
+    import uc from '${IQ}/src/data/equation/unit_conversion.js'
     import { uidFor } from '${IQ}/src/lib/qid.js'
     const hl = () => undefined
-    const topics = { computer_network: cn, operating_system: os, telecommunication: tc, dsa, microprocessor: mp }
+    const topics = { computer_network: cn, operating_system: os, telecommunication: tc, dsa, microprocessor: mp, unit_conversion: uc }
     function Group({ g, i, topic }) {
       const Diagram = DIAGRAMS[g.diagram]
       return (
