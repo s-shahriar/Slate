@@ -434,7 +434,7 @@ fun SqlLessonScreen(vm: SlateViewModel, lessonId: String, onBack: () -> Unit, on
                     IconButton(onClick = { onOpen(topic.lessons[i - 1].id) }, enabled = i > 0) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous lesson") }
                     IconButton(onClick = { onOpen(topic.lessons[i + 1].id) }, enabled = i < topic.lessons.size - 1) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next lesson") }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = if (p.isDark) p.bg else p.surface),  // light: a white bar, like the web
             )
         },
     ) { pad ->

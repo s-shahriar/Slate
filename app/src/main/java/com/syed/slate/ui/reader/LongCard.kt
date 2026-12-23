@@ -55,6 +55,7 @@ fun LongCard(
     // no fold; the eye covers it instead.
     val short = item.group in com.syed.slate.content.LongForm.shortAnswer
     var revealed by androidx.compose.runtime.saveable.rememberSaveable(cover, item.id) { androidx.compose.runtime.mutableStateOf(false) }
+    val animation = com.syed.slate.ui.web.rememberAnimation(item)
     val p = LocalPalette.current
     val primary = MaterialTheme.colorScheme.primary
     Column(
@@ -77,6 +78,7 @@ fun LongCard(
                     Text(it, Modifier.clip(MaterialTheme.shapes.small).background(p.primaryContainer).padding(horizontal = 10.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.labelLarge, color = p.onPrimaryContainer)
                 }
+                if (animation != null) com.syed.slate.ui.web.AnimationChip()
             }
             if (!short) Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, if (open) "Collapse" else "Expand", tint = p.text3)
         }
@@ -94,7 +96,7 @@ fun LongCard(
         }
         else item.answer?.let { a ->
             androidx.compose.animation.AnimatedVisibility(open, enter = com.syed.slate.ui.component.Motion.expand, exit = com.syed.slate.ui.component.Motion.collapse) {
-                WrittenBody(a, uid = item.uid)
+                WrittenBody(a, uid = item.uid, animation = animation)
             }
         }
         item.uid?.let { LongFlagBar(item, flag, it, progress) }

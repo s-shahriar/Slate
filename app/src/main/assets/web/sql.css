@@ -469,3 +469,13 @@
 :root:not([data-theme="dark"]) .sl-ver.is-on { background: var(--accent-light); box-shadow: none; }
 :root:not([data-theme="dark"]) .sl-ver.is-on.is-pref { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--sl-rewrite) 55%, transparent); }
 @media (max-width: 420px) { :root:not([data-theme="dark"]) .sl-schema { padding: 8px 7px; font-size: 11.4px; } }
+
+/* Code and tint tokens the injected palette lacks or paints paler: the web's values (ict-quiz index.css), comments one step darker. */
+.sl-root {
+  --sx-kw: #22597A; --sx-str: #2F7A56; --sx-num: #A86E1F; --sx-cm: #627380; --sx-fn: #6B4FA0; --sx-type: #2E7599;
+  --bad-tint: rgba(192, 86, 74, 0.10); --info-tint: rgba(46, 117, 153, 0.12); --on-solid: #FFFFFF;
+}
+[data-theme="dark"] .sl-root {
+  --sx-kw: #86C1DC; --sx-str: #8FCBA8; --sx-num: #E3B566; --sx-cm: #98A6B0; --sx-fn: #B9A3E0; --sx-type: #6FB3D2;
+  --bad-tint: rgba(224, 133, 118, 0.12); --info-tint: rgba(111, 179, 210, 0.13); --on-solid: #0F151A;
+}

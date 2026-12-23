@@ -287,12 +287,12 @@ private val LANG_FIELDS = listOf("code", "codeLang", "image", "summary", "points
 
 /** The answer, in the order the web shows it: language tabs, code, image, summary, points, diagram, table, mistakes, mnemonic, Java-vs-C table, extended. */
 @Composable
-fun WrittenBody(a: JSONObject, modifier: Modifier = Modifier, uid: String? = null) {
+fun WrittenBody(a: JSONObject, modifier: Modifier = Modifier, uid: String? = null, animation: com.syed.slate.ui.web.AnswerAnimation? = null) {
     val ctx = LocalContext.current
     remember { WrittenLang.init(ctx) }
     val variantsJson = a.optJSONArray("variants")
     val variants = remember(a) { if (variantsJson == null) emptyList() else List(variantsJson.length()) { variantsJson.optJSONObject(it) }.filterNotNull().filter { it.str("lang") != null } }
-    if (variants.isEmpty()) { WrittenBodyContent(a, modifier, uid, { it }, a); return }
+    if (variants.isEmpty()) { WrittenBodyContent(a, modifier, uid, { it }, a, animation); return }
     val baseLang = a.str("lang") ?: a.str("codeLang")?.let { if (it.equals("c", true)) "C" else it } ?: "Code"
     val langs = (listOf(baseLang) + variants.map { it.getString("lang") }).sortedBy { if (it.equals("c", true)) 0 else 1 }
     val active = langs.firstOrNull { it.equals(WrittenLang.current, true) } ?: langs.first()
@@ -303,7 +303,7 @@ fun WrittenBody(a: JSONObject, modifier: Modifier = Modifier, uid: String? = nul
     val bk: (String) -> String = { k -> if (variant != null && variant.has(k.substringBefore('.'))) "${variant.getString("lang")}:$k" else k }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         LangTabs(langs, active) { WrittenLang.set(it) }
-        WrittenBodyContent(merged, Modifier, uid, bk, a)
+        WrittenBodyContent(merged, Modifier, uid, bk, a, animation)
     }
 }
 
@@ -330,7 +330,7 @@ private fun LangTabs(langs: List<String>, active: String, onPick: (String) -> Un
 }
 
 @Composable
-private fun WrittenBodyContent(a: JSONObject, modifier: Modifier, uid: String?, bk: (String) -> String, base: JSONObject) {
+private fun WrittenBodyContent(a: JSONObject, modifier: Modifier, uid: String?, bk: (String) -> String, base: JSONObject, animation: com.syed.slate.ui.web.AnswerAnimation?) {
     val p = LocalPalette.current
     val primary = MaterialTheme.colorScheme.primary
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -373,6 +373,8 @@ private fun WrittenBodyContent(a: JSONObject, modifier: Modifier, uid: String?, 
                 else HText(uid, bk("summary"), lines.first(), style = MaterialTheme.typography.bodyMedium)
             }
         }
+
+        animation?.let { com.syed.slate.ui.web.AnimationBlock(it, uid) }
 
         a.optJSONArray("points")?.let { Points(it, uid, bk) }
 
