@@ -147,6 +147,10 @@ class ModuleNav(
 private const val PRACTICE = "practice"
 private const val EQUATION = "equation"
 private const val SQL = "sql"
+/** One lesson topic opened from Practice: "sql:subquery", "sql:core", "sql:er_uml". */
+private const val SQL_TOPIC = "sql:"
+/** ER & UML shares the SQL lesson pages but is a card of its own on Practice, like the web. */
+private const val ER_TOPIC = "er_uml"
 private const val WRITTEN = "written"
 private const val UTILITY = "utility"
 private const val ROUTINE = "routine"
@@ -167,7 +171,16 @@ fun ModuleScreen(vm: SlateViewModel, id: ModuleId, nav: ModuleNav) {
     // null = the sub-module launcher (Magpie-style cards); otherwise the section's own page.
     var selected by rememberSaveable(id) { mutableStateOf<String?>(null) }
     // Written » GK / Financial are sections of their own (modules wgk / wfin) opened from the Written page; Back returns there.
-    fun up() { selected = if (selected == "wgk" || selected == "wfin") WRITTEN else null }
+    // Practice » SQL and its topics ("sql:<topic>") step back the same way; ER & UML sits on the Practice page itself.
+    fun up() {
+        val s = selected
+        selected = when {
+            s == "wgk" || s == "wfin" -> WRITTEN
+            s == SQL || s == SQL_TOPIC + ER_TOPIC -> PRACTICE
+            s?.startsWith(SQL_TOPIC) == true -> SQL
+            else -> null
+        }
+    }
     androidx.activity.compose.BackHandler(enabled = selected != null) { up() }
 
     Scaffold(
@@ -246,7 +259,7 @@ private const val SEARCH_PAGE = 8
 /**
  * The web app's shape, translated: General is three submodules (General / Vocabulary / Utility) behind a tab row;
  * each part then has a section dropdown (current section named on the trigger, all sections with counts in the menu)
- * and a vertical topic grid. ICT has the one dropdown: MCQ / Written / Extra / Viva / Equation / Practice.
+ * and a vertical topic grid. ICT has the one dropdown: MCQ / Written / Extra / Viva / Equation / Practice (SQL opens from Practice).
  */
 @Composable
 private fun ModuleBody(id: ModuleId, content: ModuleContent, flags: Map<String, Flag>, nav: ModuleNav, selected: String, owner: Boolean = false, wunits: List<WrittenUnit> = emptyList(), onSelect: (String) -> Unit = {}) {
@@ -258,7 +271,8 @@ private fun ModuleBody(id: ModuleId, content: ModuleContent, flags: Map<String, 
     val inWritten = id == ModuleId.GENERAL && section == WRITTEN
     val inPractice = id == ModuleId.ICT && section == PRACTICE
     val inEquation = id == ModuleId.ICT && section == EQUATION
-    val inSql = id == ModuleId.ICT && section == SQL
+    val inSqlHome = id == ModuleId.ICT && section == SQL
+    val inSql = id == ModuleId.ICT && section.startsWith(SQL_TOPIC)
     val app = LocalContext.current.applicationContext as SlateApp
     val blobVer by app.module(ModuleId.ICT).blobs.version.collectAsState()
     val equationPages = remember(blobVer) { FormulaIndex.equationTopics(app.module(ModuleId.ICT).blobs) }
@@ -271,13 +285,15 @@ private fun ModuleBody(id: ModuleId, content: ModuleContent, flags: Map<String, 
         sqlTopics.flatMap { t -> t.lessons.mapNotNull { l -> com.syed.slate.core.Uid.ict("sql", "${t.id} / ${l.id}")?.takeIf { flags[it]?.important == true }?.let { l.id } } }.toSet()
     }
     var sqlImportantOnly by remember { mutableStateOf(false) }
+    val sqlTopic = sqlTopics.firstOrNull { SQL_TOPIC + it.id == section }
+    val sqlImportantHere = sqlTopic?.lessons.orEmpty().count { it.id in sqlImportant }
     val practiceCats = remember(blobVer) { app.practice }
-    val practiceFlags = remember(flags) { flags.filter { it.key.startsWith("practice__") } }
+    val practiceFlags = remember(flags) { flags.filter { it.key.startsWith("practice__") && !it.key.startsWith("practice__sql__") } }
     val group = content.groups.firstOrNull { it.key == section }
     val groupItems = remember(content, group) { group?.topics?.flatMap { content.items(group.key, it.slug) }.orEmpty().filter { it.isQuizzable || LongForm.isLongForm(it) } }
     val counts = remember(groupItems, flags) { QuizPool.counts(groupItems, flags, includeLongForm = true) }
     val topicNames = remember(group) { group?.topics?.associate { it.slug to it.name }.orEmpty() }
-    val quizzableGroup = group != null && !inUtility && !inPractice && !inEquation && !inSql
+    val quizzableGroup = group != null && !inUtility && !inPractice && !inEquation && !inSql && !inSqlHome
 
     var query by rememberSaveable(selected) { mutableStateOf("") }
     var debounced by rememberSaveable(selected) { mutableStateOf("") }
@@ -298,7 +314,7 @@ private fun ModuleBody(id: ModuleId, content: ModuleContent, flags: Map<String, 
         // The section's hero: the sub-module card's icon coin, its name and size.
         if (!inUtility && !inWritten) item(key = "section-hero") {
             // Every section opens with the Written-style title block: a rounded-square icon and the bold name.
-            SectionHero(sectionIcon(id, section), subModuleTitle(id, section))
+            SectionHero(sectionIcon(id, section), sqlTopic?.name ?: subModuleTitle(id, section))
         }
         if (inWritten) {
             // Written's own Important (Focus, GK, Financial blocks), apart from the MCQ modules'.
@@ -340,18 +356,15 @@ private fun ModuleBody(id: ModuleId, content: ModuleContent, flags: Map<String, 
                     SavedTile(Icons.Filled.LocalFireDepartment, "Weak", weak, p.warn, Modifier.weight(1f)) { nav.onPracticeImportant() }
                 }
             }
-            items(practiceCats, key = { it.id }) { c ->
-                Row(
-                    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(p.surface).border(1.dp, p.outline, MaterialTheme.shapes.large).clickable { nav.onPractice(c.id) }.padding(horizontal = 18.dp, vertical = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("${c.name} Practice", style = MaterialTheme.typography.titleMedium)
-                        Text("${c.topics.size} topics · ${c.topics.sumOf { t -> t.practice.size }} drills", style = MaterialTheme.typography.labelMedium, color = p.text3)
-                    }
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = p.text3)
-                }
+            items(practiceCats, key = { it.id }) { c -> PracticeCard("${c.name} Practice", "${c.topics.size} topics · ${c.topics.sumOf { t -> t.practice.size }} drills") { nav.onPractice(c.id) } }
+            val sqlParts = sqlTopics.filter { it.id != ER_TOPIC }
+            if (sqlParts.isNotEmpty()) item(key = "practice-sql") { PracticeCard("SQL", "${sqlParts.size} topics · ${sqlParts.sumOf { it.queries }} queries") { onSelect(SQL) } }
+            sqlTopics.firstOrNull { it.id == ER_TOPIC }?.let { t ->
+                item(key = "practice-er") { PracticeCard(t.name, "${t.queries} diagram${if (t.queries == 1) "" else "s"}") { onSelect(SQL_TOPIC + t.id) } }
             }
+        } else if (inSqlHome) {
+            // Two cards, like the web: Subquery and Core SQL.
+            items(sqlTopics.filter { it.id != ER_TOPIC }, key = { "sql-card-${it.id}" }) { t -> PracticeCard(t.name, "${t.queries} queries") { onSelect(SQL_TOPIC + t.id) } }
         } else if (inSql) {
             // The web's lesson rail: each section's "how it runs" intro (book icon, no number), then its numbered queries.
             item(key = "sql-imp-only") {
@@ -363,13 +376,13 @@ private fun ModuleBody(id: ModuleId, content: ModuleContent, flags: Map<String, 
                 ) {
                     Icon(if (sqlImportantOnly) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder, null, Modifier.size(20.dp), tint = p.imp)
                     Text(if (sqlImportantOnly) "শুধু Important দেখাচ্ছে" else "শুধু Important", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                    Text("${sqlImportant.size}", style = MaterialTheme.typography.labelLarge, color = p.imp)
+                    Text("$sqlImportantHere", style = MaterialTheme.typography.labelLarge, color = p.imp)
                 }
             }
-            if (sqlImportantOnly && sqlImportant.isEmpty()) item(key = "sql-imp-empty") {
+            if (sqlImportantOnly && sqlImportantHere == 0) item(key = "sql-imp-empty") {
                 Text("এখনো কোনো lesson Important করা হয়নি — lesson খুলে উপরের 🔖 চাপো।", Modifier.padding(8.dp), style = MaterialTheme.typography.bodyMedium, color = p.text3)
             }
-            sqlTopics.forEach { t ->
+            sqlTopic?.let { t ->
                 t.sections.forEach { sec ->
                     val shown = t.lessons.filter { it.section == sec.id && (!sqlImportantOnly || it.id in sqlImportant) }
                     if (shown.isEmpty()) return@forEach
@@ -464,7 +477,23 @@ private fun ModuleBody(id: ModuleId, content: ModuleContent, flags: Map<String, 
     }
 }
 
-private fun sectionIcon(id: ModuleId, key: String): ImageVector = when (key) {
+/** One entry of ICT » Practice and of Practice » SQL: name, size, chevron. */
+@Composable
+private fun PracticeCard(title: String, sub: String, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Row(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(p.surface).border(1.dp, p.outline, MaterialTheme.shapes.large).clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(sub, style = MaterialTheme.typography.labelMedium, color = p.text3)
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = p.text3)
+    }
+}
+
+private fun sectionIcon(id: ModuleId, key: String): ImageVector = when (if (key.startsWith(SQL_TOPIC)) SQL else key) {
     "bangla", "english" -> Icons.Filled.Translate
     "sahitya" -> Icons.AutoMirrored.Filled.MenuBook
     "gk" -> Icons.Filled.Public
@@ -485,7 +514,7 @@ private fun subModuleTitle(id: ModuleId, key: String): String = when (key) {
     "bangla" -> "বাংলা ব্যাকরণ"; "english" -> "English Grammar"; "sahitya" -> "বাংলা সাহিত্য"
     "gk" -> "সাধারণ জ্ঞান"; "livemcq" -> "LiveMCQ"; WRITTEN -> "Written"; "vocab" -> "Vocabulary"; UTILITY -> "Utility"
     "wgk" -> "Written · GK"; "wfin" -> "Written · Financial"
-    EQUATION -> "Equation"; PRACTICE -> "Practice"; SQL -> "SQL Lab"; ROUTINE -> "Routine"
+    EQUATION -> "Equation"; PRACTICE -> "Practice"; SQL -> "SQL"; ROUTINE -> "Routine"
     else -> TopicCatalog.groupTitle(key)
 }
 
@@ -494,7 +523,7 @@ private fun subModuleTagline(id: ModuleId, key: String): String? = when (key) {
     "gk" -> "Bangladesh, world & current affairs"; "livemcq" -> "Live-exam favourites by topic"; WRITTEN -> "Notes & written answers"
     "vocab" -> "Words, meanings & usage"; UTILITY -> "Formulas & English grammar"
     "mcq" -> "Objective questions by topic"; "written" -> "Long answers & explanations"; "extra" -> "Extra questions & notes"
-    "viva" -> "Oral questions & answers"; EQUATION -> "Cover & recall formulas"; PRACTICE -> "Linux & SQL command drills"; SQL -> "Subqueries step by step"
+    "viva" -> "Oral questions & answers"; EQUATION -> "Cover & recall formulas"; PRACTICE -> "Linux drills & SQL step by step"; SQL -> "Queries step by step"
     else -> null
 }
 
@@ -518,7 +547,7 @@ private fun SubModuleLauncher(id: ModuleId, content: ModuleContent, onOpen: (Str
                     WideCard(id, key, count(key), onOpen)
                 }
         } else {
-            CardGrid(id, listOf("mcq", "written", "extra", "viva").filter { it in groupKeys } + listOf(EQUATION, PRACTICE, SQL, ROUTINE), count, onOpen)
+            CardGrid(id, listOf("mcq", "written", "extra", "viva").filter { it in groupKeys } + listOf(EQUATION, PRACTICE, ROUTINE), count, onOpen)
         }
         Spacer(Modifier.height(12.dp))
     }

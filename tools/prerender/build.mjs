@@ -1,7 +1,7 @@
 // Pre-renders the web apps' formula pages (math formulas, equations) and PUBLISHES them to Supabase, so Slate reads one
 // copy instead of a bundled one: an edit in a web project reaches Slate with `node tools/prerender/build.mjs`, no APK.
 //
-//   node tools/prerender/build.mjs [--dry]
+//   node tools/prerender/build.mjs [--dry] [--only=sql | --only=er]
 //
 // Needs the two web projects checked out next to Slate (GENERAL_QUIZ / ICT_QUIZ override the paths), Node, Google Chrome,
 // and each web project's SUPABASE_SERVICE_ROLE_KEY in its .env.local. Rows go to `content_blobs` (kind `web`):
@@ -215,15 +215,15 @@ async function equations() {
 // Every lesson with all its steps shown, each version in its own block (sql.js switches them). The pictures size their
 // boxes from canvas-measured text, so they are drawn in Chrome, not in Node, with the same JetBrains Mono file Slate
 // ships — the measured widths then match what the WebView draws.
-async function sqlLab() {
-  const data = JSON.parse(fs.readFileSync(`${IQ}/src/data/sql/subquery.json`, 'utf8'))
+async function sqlLab(topic, order) {
+  const data = JSON.parse(fs.readFileSync(`${IQ}/src/data/sql/${topic}.json`, 'utf8'))
   const entry = `
     import { createRoot } from 'react-dom/client'
     import { flushSync } from 'react-dom'
     import { BookOpen, Database, Eye, ListChecks, Star, TriangleAlert } from 'lucide-react'
     import SqlViz, { SqlTableSvg } from '${IQ}/src/components/sql/SqlViz.jsx'
     import { highlightCode } from '${IQ}/src/lib/highlight.js'
-    import data from '${IQ}/src/data/sql/subquery.json'
+    import data from '${IQ}/src/data/sql/${topic}.json'
     import { uidFor } from '${IQ}/src/lib/qid.js'
     const PHASE = { inner: 'INNER', rewrite: 'REPLACE', outer: 'OUTER', row: 'PER ROW', concept: 'IDEA' }
     const Code = ({ code }) => <code className="sl-code-inline" dangerouslySetInnerHTML={{ __html: highlightCode(code, 'sql') }} />
@@ -319,7 +319,7 @@ async function sqlLab() {
   if (missing.length) throw new Error('SQL Lab: no markup for ' + missing.join(', '))
   let q = 0
   rows.ict.push({
-    kind: 'web', key: `sql_${data.topic}`, sort_order: 0,
+    kind: 'web', key: `sql_${data.topic}`, sort_order: order,
     payload: {
       id: data.topic, name: data.name, sections: data.sections,
       lessons: data.lessons.map(l => ({ id: l.id, kind: l.kind || 'query', section: l.section, title: l.title, concept: l.concept, n: l.kind === 'intro' ? null : ++q, versions: l.versions?.length || 1 })),
@@ -328,6 +328,63 @@ async function sqlLab() {
   })
   const kb = Object.values(html).reduce((a, h) => a + h.length, 0) / 1024
   console.log(`sql ${data.topic}: ${data.lessons.length} lessons (${q} queries), ${kb.toFixed(0)} KB`)
+}
+
+// ── ER & UML (ict-quiz) ──────────────────────────────────────────────────────
+// Same row shape as a SQL Lab topic, so Slate lists it there with no app change. er.css travels inside the markup.
+async function erLab(order) {
+  const entry = `
+    import { renderToStaticMarkup } from 'react-dom/server'
+    import data from '${IQ}/src/data/er/er_uml.js'
+    import ErViz, { ErDiagram, ErLines, UmlDiagram, UmlRules } from '${IQ}/src/components/er/ErViz.jsx'
+    import { uidFor } from '${IQ}/src/lib/qid.js'
+    const PH = ['concept', 'rewrite', 'outer', 'inner', 'row']   // ErMode.jsx ROAD_PH
+    // data-hl-block keys are the web's (ErMode.jsx).
+    const Lesson = ({ l }) => (
+      <article className="sl-lesson" data-lesson={l.id} data-hl-root={uidFor('sql', data.topic + ' / ' + l.id)}>
+        <div className="sl-meta"><span className="sl-concept">{l.concept}</span></div>
+        <h1 className="sl-title">{l.title}</h1>
+        <div className="sl-question"><div className="sl-q-head"><span className="sl-q-label">Question</span></div><p data-hl-block="question">{l.question}</p></div>
+        <div className="er-pattern"><p><b>শেখার জিনিস:</b> {l.pattern.learn}</p><p><b>একই ছাঁচ:</b> {l.pattern.same}</p></div>
+        <div className="sl-vers">{['ধাপে ধাপে', 'ERD', 'UML'].map((t, i) => <div key={t} role="tab" className={'sl-ver' + (i ? '' : ' is-on')} data-v={i}><span className="sl-ver-label">{t}</span></div>)}</div>
+        <div className="sl-version" data-v="0">
+        <div className="er-road" style={{ position: 'static' }}>{data.roadmap.map((r, i) => (
+          <div key={r.id} className={'er-road-i sl-ph-' + PH[i]}><b>{i + 1}. {r.label}</b><span>{r.job}</span></div>
+        ))}</div>
+        <div className="sl-steps">{l.steps.map((s, i) => (
+          <section key={i} className={'sl-step sl-ph-' + PH[s.road - 1]}>
+            <div className="sl-step-rail"><span className="sl-step-num">{i + 1}</span></div>
+            <div className="sl-step-body">
+              <div className="sl-step-head"><span className="sl-phase">{s.road}. {data.roadmap[s.road - 1].label}</span><h3 className="sl-step-title">{s.label}</h3></div>
+              <ul className="sl-notes">{s.notes.map((t, j) => <li key={j}><span data-hl-block={'s' + (i + 1) + '.note' + j}>{t}</span></li>)}</ul>
+              <ErViz viz={s.viz} diagram={l.diagram} />
+            </div>
+          </section>
+        ))}</div>
+        </div>
+        <div className="sl-version" data-v="1" hidden>
+        <section className="sl-answer"><h2>E-R diagram</h2><ErDiagram d={l.diagram} still />{l.answer.map(a => <ErLines key={a.title} {...a} />)}</section>
+        <section className="sl-trap"><h2>Exam trap</h2><ul>{l.trap.map((t, i) => <li key={i}><span data-hl-block={'trap' + i}>{t}</span></li>)}</ul></section>
+        </div>
+        <div className="sl-version" data-v="2" hidden>
+        <section className="sl-answer"><h2>UML class diagram</h2><UmlDiagram d={l.diagram} /><UmlRules rules={data.umlRules} notes={l.umlNotes} /></section>
+        </div>
+      </article>
+    )
+    export const topic = data
+    export const html = Object.fromEntries(data.lessons.map(l => [l.id, renderToStaticMarkup(<Lesson l={l} />)]))
+  `
+  const { topic, html } = await run(entry, IQ, [])
+  const style = `<style>${fs.readFileSync(`${IQ}/src/components/er/er.css`, 'utf8')}</style>`
+  rows.ict.push({
+    kind: 'web', key: `sql_${topic.topic}`, sort_order: order,
+    payload: {
+      id: topic.topic, name: topic.name, sections: topic.sections,
+      lessons: topic.lessons.map((l, i) => ({ id: l.id, kind: 'query', section: l.section, title: l.title, concept: l.concept, n: i + 1, versions: 1 })),
+      html: Object.fromEntries(Object.entries(html).map(([id, h]) => [id, style + h])),
+    },
+  })
+  console.log(`er ${topic.topic}: ${topic.lessons.length} lesson(s)`)
 }
 
 /** Reads KEY=value pairs from a web project's env files. */
@@ -385,6 +442,10 @@ function katex() {
 }
 
 try {
-  await math(); await english(); await equations(); await sqlLab(); katex(); highlightScript()
+  // --only=sql: just the SQL lessons; --only=er: just ER & UML (nothing else rendered or published).
+  const only = process.argv.find(a => a.startsWith('--only='))?.slice(7)
+  if (!only) { await math(); await english(); await equations(); katex(); highlightScript() }
+  if (only !== 'er') { await sqlLab('subquery', 0); await sqlLab('core', 1) }
+  if (only !== 'sql') await erLab(2)
   await publish('general', GQ); await publish('ict', IQ)
 } finally { fs.rmSync(TMP, { recursive: true, force: true }) }

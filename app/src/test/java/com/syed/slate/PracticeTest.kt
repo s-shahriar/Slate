@@ -16,7 +16,7 @@ class PracticeTest {
     private val src = File(System.getProperty("user.home"), "Projects/Self/Quiz/ict-quiz/src/data/practice")
     private val categories by lazy {
         assumeTrue("ict-quiz checkout not found", src.isDirectory)
-        PracticeData.parse(listOf("linux", "sql").map { org.json.JSONObject(File(src, "$it.json").readText()) })
+        PracticeData.parse(listOf("linux").map { org.json.JSONObject(File(src, "$it.json").readText()) })
     }
 
     @Test fun shellCommandsIgnoreSpacingAndTrailingSemicolonButNotCase() {
@@ -47,9 +47,8 @@ class PracticeTest {
     }
 
     @Test fun realDataLoads() {
-        assertEquals(listOf("linux", "sql"), categories.map { it.id })
-        assertEquals(13, categories[0].topics.size); assertEquals(16, categories[1].topics.size)
-        assertTrue(categories[1].sampleFor(categories[1].topics.first { it.set == "A" })!!.isNotEmpty())
+        assertEquals(listOf("linux"), categories.map { it.id })
+        assertEquals(13, categories[0].topics.size)
     }
 
     @Test fun everyDrillAcceptsItsOwnAnswers() {

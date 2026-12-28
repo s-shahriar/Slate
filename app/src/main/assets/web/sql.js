@@ -114,6 +114,10 @@
       for (const m of row.matchAll(/--.*$|'[^']*'|\w+|[^\s\w]/g)) toks.push({ t: m[0], u: m[0].toUpperCase(), line, a: m.index, b: m.index + m[0].length })
     })
     const code = toks.filter(k => !k.t.startsWith('--'))
+    // UPDATE, DELETE, CREATE, and two SELECTs joined by UNION / INTERSECT / EXCEPT: one step per line, top to bottom.
+    if (code[0]?.u !== 'SELECT' || code.some(k => /^(UNION|INTERSECT|EXCEPT|MINUS)$/.test(k.u))) {
+      return [...new Set(toks.map(k => k.line))].map(l => { const r = toks.filter(k => k.line === l); return [[l, r[0].a, r[r.length - 1].b]] });
+    }
     let at = 0
     // One SELECT block: its clauses, each cut into parts (every JOIN after the first is a part of its own).
     const block = isSub => {

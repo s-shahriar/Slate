@@ -3,7 +3,7 @@ package com.syed.slate.practice
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** ICT » Practice: Linux and SQL command drills, from the ICT project's `content_blobs` (kind `practice`). */
+/** ICT » Practice: Linux command drills (SQL is the step-by-step lessons, `SqlLabIndex`), from the ICT project's `content_blobs` (kind `practice`). */
 class TableData(val columns: List<String>, val rows: List<List<Any?>>)
 typealias SampleTables = Map<String, TableData>
 
@@ -32,7 +32,7 @@ class Category(
 class Drill(val problem: Problem, val id: String, val caseInsensitive: Boolean, val tag: String?, val sample: SampleTables?)
 
 object PracticeData {
-    fun fromBlobs(blobs: com.syed.slate.content.BlobRepository): List<Category> = parse(blobs.all("practice").map { it.second })
+    fun fromBlobs(blobs: com.syed.slate.content.BlobRepository): List<Category> = parse(blobs.all("practice").filter { it.first != "sql" }.map { it.second })
 
     fun parse(payloads: List<JSONObject>): List<Category> = payloads.map(::parseCategory)
 

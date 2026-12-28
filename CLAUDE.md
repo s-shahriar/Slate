@@ -80,7 +80,7 @@ Three scopes in `ui/theme/Palette.kt`: `SHELL` (rust, the Slate home/settings), 
    answer matching (ported exactly; flag ids `practice__<cat>__<topic>__<cmd>` match the web), Important list across both. It is a virtual
    "Practice" group on the ICT module screen.
    Equation is done too (`ui/web`, `FormulaScreens`): a virtual "Equation" group on ICT, cover-and-recall. Still to do: highlights.
-   SQL Lab (0.7.4): a virtual "SQL Lab" card on ICT (`ModuleScreen` SQL section = the web's lesson rail: section headers, unnumbered
+   SQL Lab (0.7.4; under Practice since 2026-12-28, replacing the old SQL drills, as cards Subquery / Core SQL, one per `web/sql_<topic>` row; `sql_er_uml` is its own Practice card, whose steps / ERD / UML tabs are `sql.js` version tabs without a star): opened from the Practice section (`ModuleScreen` SQL section = the web's lesson rail: section headers, unnumbered
    "how it runs" intros with a book icon, numbered queries). A lesson opens in `SqlLessonScreen` (`FormulaPage` kind `SQL`, prev/next in
    the top bar); its pre-rendered markup comes from `web/sql_<topic>` (`SqlLabIndex`). Every step is shown; a query solved two ways has
    V1/V2 buttons that `assets/web/sql.js` switches. Each tab has a star (0.7.6): the preferred version is
@@ -92,7 +92,7 @@ Three scopes in `ui/theme/Palette.kt`: `SHELL` (rust, the Slate home/settings), 
 ## Pre-rendered pages (math formulas, English notes, equations) and `content_blobs`
 The web apps build these from JSX + KaTeX; Slate ships them as static HTML in `app/src/main/assets/web` and shows each in a
 script-light `WebView` (`ui/web/FormulaPage.kt`: no network, no file access, JS only for `controller.js`). Regenerate **and publish** with
-`node tools/prerender/build.mjs [--dry]` (needs the two web projects next to Slate, Node and Google Chrome; output is committed, so building
+`node tools/prerender/build.mjs [--dry] [--only=sql | --only=er]` (needs the two web projects next to Slate, Node and Google Chrome; output is committed, so building
 the app needs none of it). The tool bundles the web components with esbuild (stubbing their app-only imports), renders them with cover mode
 forced ON, lets headless Chrome run the web's own uid code to tag each math card with `data-uid` (`m<hash>`), and copies KaTeX CSS/fonts.
 `controller.js` switches cover mode on/off, reveals one element per tap, and bridges stars to Slate. Theme tokens are injected from the

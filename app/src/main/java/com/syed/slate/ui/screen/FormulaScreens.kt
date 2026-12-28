@@ -425,7 +425,7 @@ fun SqlLessonScreen(vm: SlateViewModel, lessonId: String, onBack: () -> Unit, on
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             SlateTopBar(
-                title = { BarTitle(if (lesson.intro) "কীভাবে চলে" else "Query %02d / %d".format(lesson.n, topic.queries), style = MaterialTheme.typography.titleLarge) },
+                title = { BarTitle(if (lesson.intro) "কীভাবে চলে" else "%s %02d / %d".format(if (topic.id == "er_uml") "Question" else "Query", lesson.n, topic.queries), style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
                 actions = {
                     IconButton(onClick = { if (uid != null) progress.update(uid, FlagRules::toggleImportant) }, enabled = uid != null) {
