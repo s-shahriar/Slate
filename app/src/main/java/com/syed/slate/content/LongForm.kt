@@ -25,13 +25,20 @@ object LongForm {
         val regular = items.filter { it.segment == null }
         val names = items.mapNotNull { it.segment }.distinct().notesFirst { it }
         val segments = names.map { n ->
-            val inSeg = items.filter { it.segment == n }
-            val subs = inSeg.map { it.subsegment }.distinct().notesFirst { it }
-                .map { sn -> SubGroup(sn, inSeg.filter { it.subsegment == sn }) }
-            Segment(n, subs)
+            Segment(n, subgroups(items.filter { it.segment == n }))
         }
         return Layout(regular, segments)
     }
+
+    /** The labelled sub-groups of one page of questions, the Notes group first. */
+    fun subgroups(items: List<Item>): List<SubGroup> =
+        items.map { it.subsegment }.distinct().notesFirst { it }.map { sn -> SubGroup(sn, items.filter { it.subsegment == sn }) }
+
+    /**
+     * Written answers that are programs: rows of the written group, but the topic is a card on Practice (web parity:
+     * catalog.js PROGRAMMING), not on the Written list, and opens as one page grouped by sub-segment.
+     */
+    const val PROGRAMMING = "programming"
 
     /**
      * A "Notes" group is the cheat sheet for everything under it, so it is read first and stays on top however many

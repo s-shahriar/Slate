@@ -362,6 +362,9 @@ private fun ModuleBody(id: ModuleId, content: ModuleContent, flags: Map<String, 
             sqlTopics.firstOrNull { it.id == ER_TOPIC }?.let { t ->
                 item(key = "practice-er") { PracticeCard(t.name, "${t.queries} diagram${if (t.queries == 1) "" else "s"}") { onSelect(SQL_TOPIC + t.id) } }
             }
+            content.groups.firstOrNull { it.key == WRITTEN }?.topics?.firstOrNull { it.slug == LongForm.PROGRAMMING }?.let { t ->
+                item(key = "practice-programming") { PracticeCard(t.name, "${t.count} programs") { nav.onTopic(t.group, t.slug) } }
+            }
         } else if (inSqlHome) {
             // Two cards, like the web: Subquery and Core SQL.
             items(sqlTopics.filter { it.id != ER_TOPIC }, key = { "sql-card-${it.id}" }) { t -> PracticeCard(t.name, "${t.queries} queries") { onSelect(SQL_TOPIC + t.id) } }
@@ -461,7 +464,8 @@ private fun ModuleBody(id: ModuleId, content: ModuleContent, flags: Map<String, 
                         WrittenEntry(Icons.Filled.AdminPanelSettings, 1, "LiveMCQ Admin", "", nav.onAdmin)
                     }
                 }
-                items(group?.topics.orEmpty(), key = { it.key }) { t ->
+                // Programs open from Practice.
+                items(group?.topics.orEmpty().filter { it.slug != LongForm.PROGRAMMING }, key = { it.key }) { t ->
                     Row(
                         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(p.surface).border(1.dp, p.outline, MaterialTheme.shapes.large)
                             .clickable { nav.onTopic(t.group, t.slug) }.padding(horizontal = 18.dp, vertical = 16.dp),

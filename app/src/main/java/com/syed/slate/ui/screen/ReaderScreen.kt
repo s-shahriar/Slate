@@ -122,6 +122,8 @@ fun ReaderScreen(
     val name = content?.groups?.firstOrNull { it.key == group }?.topics?.firstOrNull { it.slug == topic }?.name ?: TopicCatalog.prettify(topic)
     val all = remember(content, group, topic) { content?.items(group, topic).orEmpty() }
     var switcher by remember { mutableStateOf(false) }
+    // Practice » Programming: every program on one page, under its sub-segment, whatever the segment says.
+    val programs = group == "written" && topic == LongForm.PROGRAMMING
 
     var filter by rememberSaveable { mutableStateOf(ReaderFilter.ALL) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -152,7 +154,7 @@ fun ReaderScreen(
         } else {
             val g = content.groups.firstOrNull { it.key == group }
             com.syed.slate.ui.component.TopicSwitcherSheet(
-                g?.title ?: "Categories", g?.topics.orEmpty().map { com.syed.slate.ui.component.SwitchEntry(it.slug, it.name, it.count) }, topic,
+                g?.title ?: "Categories", g?.topics.orEmpty().filter { it.slug != LongForm.PROGRAMMING }.map { com.syed.slate.ui.component.SwitchEntry(it.slug, it.name, it.count) }, topic,
                 onTopic = { switcher = false; onSwitchTopic(it) }, onDismiss = { switcher = false },
             )
         }
@@ -179,7 +181,12 @@ fun ReaderScreen(
     val rows = remember(visible, segment, all, flags) {
         val layout = LongForm.layout(visible)
         buildList {
-            if (segment == null) {
+            if (programs) {
+                LongForm.subgroups(visible).forEach { sub ->
+                    add(ListRow.Label(sub.name ?: "অন্যান্য", "sub-${sub.name}"))
+                    sub.items.forEachIndexed { i, it -> add(ListRow.Card(it, i + 1)) }
+                }
+            } else if (segment == null) {
                 (if (nested) layout.segments.sortedBy { s -> EXTRA_SEGMENTS[topic]?.indexOfFirst { it.first == s.name }?.takeIf { it >= 0 } ?: 99 } else layout.segments).forEach { seg ->
                     val icon = seg.subgroups.firstOrNull()?.items?.firstOrNull()?.data?.optString("segmentIcon")?.takeIf { it.isNotEmpty() }
                     add(ListRow.SegmentCard(seg.name, seg.count, EXTRA_SEGMENTS[topic]?.firstOrNull { it.first == seg.name }?.second ?: icon))
@@ -220,7 +227,7 @@ fun ReaderScreen(
     LaunchedEffect(focus, all) {
         val target = all.firstOrNull { it.uid == focus } ?: return@LaunchedEffect
         val home = target.segment?.let { if (nested) "$it$SUB_SEP${target.subsegment ?: OTHER_TOPIC}" else it }
-        if (home != null && segment != home) { onFocusSegment(home); return@LaunchedEffect }
+        if (!programs && home != null && segment != home) { onFocusSegment(home); return@LaunchedEffect }
         if (focus !in open) open = open + focus!!
     }
     LaunchedEffect(focus, rows) {
@@ -260,7 +267,7 @@ fun ReaderScreen(
                         Icon(if (cover) Icons.Filled.Visibility else Icons.Filled.VisibilityOff, if (cover) "Show answers" else "Cover answers",
                             tint = if (cover) MaterialTheme.colorScheme.primary else androidx.compose.material3.LocalContentColor.current)
                     }
-                    com.syed.slate.ui.component.TopicSwitchButton { switcher = true }
+                    if (!programs) com.syed.slate.ui.component.TopicSwitchButton { switcher = true }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )

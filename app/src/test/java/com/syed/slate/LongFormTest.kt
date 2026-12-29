@@ -39,6 +39,12 @@ class LongFormTest {
         assertEquals(listOf("2", "4"), seg.subgroups[0].items.map { it.id })
     }
 
+    @Test fun programsGroupBySubsegmentWhateverTheSegment() {
+        val subs = LongForm.subgroups(listOf(card("1", "Program", "Array"), card("2"), card("3", "Program", "Notes"), card("4", "Program", "Array")))
+        assertEquals(listOf("Notes", "Array", null), subs.map { it.name })
+        assertEquals(listOf("1", "4"), subs[1].items.map { it.id })
+    }
+
     @Test fun answerTextCoversEveryPart() {
         val a = JSONObject().put("summary", JSONArray().put("alpha").put("beta"))
             .put("points", JSONArray().put("gamma").put(JSONObject().put("sub", "delta")).put(JSONObject().put("code", "int x;").put("codeLang", "c")))
