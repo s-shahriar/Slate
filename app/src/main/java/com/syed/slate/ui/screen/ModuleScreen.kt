@@ -150,7 +150,10 @@ private const val SQL = "sql"
 /** One lesson topic opened from Practice: "sql:subquery", "sql:core", "sql:er_uml". */
 private const val SQL_TOPIC = "sql:"
 /** ER & UML shares the SQL lesson pages but is a card of its own on Practice, like the web. */
-private const val ER_TOPIC = "er_uml"
+private const val ER_TOPIC = SqlLabIndex.ER
+/** Practice » Programming: two cards, Template (lesson pages) and Codes (the programs). */
+private const val PROG = "prog"
+private const val TPL_TOPIC = SqlLabIndex.TEMPLATE
 private const val WRITTEN = "written"
 private const val UTILITY = "utility"
 private const val ROUTINE = "routine"
@@ -176,7 +179,8 @@ fun ModuleScreen(vm: SlateViewModel, id: ModuleId, nav: ModuleNav) {
         val s = selected
         selected = when {
             s == "wgk" || s == "wfin" -> WRITTEN
-            s == SQL || s == SQL_TOPIC + ER_TOPIC -> PRACTICE
+            s == SQL || s == PROG || s == SQL_TOPIC + ER_TOPIC -> PRACTICE
+            s == SQL_TOPIC + TPL_TOPIC -> PROG
             s?.startsWith(SQL_TOPIC) == true -> SQL
             else -> null
         }
@@ -272,6 +276,7 @@ private fun ModuleBody(id: ModuleId, content: ModuleContent, flags: Map<String, 
     val inPractice = id == ModuleId.ICT && section == PRACTICE
     val inEquation = id == ModuleId.ICT && section == EQUATION
     val inSqlHome = id == ModuleId.ICT && section == SQL
+    val inProgHome = id == ModuleId.ICT && section == PROG
     val inSql = id == ModuleId.ICT && section.startsWith(SQL_TOPIC)
     val app = LocalContext.current.applicationContext as SlateApp
     val blobVer by app.module(ModuleId.ICT).blobs.version.collectAsState()
@@ -282,18 +287,21 @@ private fun ModuleBody(id: ModuleId, content: ModuleContent, flags: Map<String, 
     val sqlTopics = remember(blobVer) { SqlLabIndex.topics(app.module(ModuleId.ICT).blobs) }
     // SQL Lab Important: the web's flag on uidFor('sql', '<topic> / <lesson id>'), the uid its note and preferred version use.
     val sqlImportant = remember(sqlTopics, flags) {
-        sqlTopics.flatMap { t -> t.lessons.mapNotNull { l -> com.syed.slate.core.Uid.ict("sql", "${t.id} / ${l.id}")?.takeIf { flags[it]?.important == true }?.let { l.id } } }.toSet()
+        sqlTopics.flatMap { t -> t.lessons.mapNotNull { l -> SqlLabIndex.uid(t, l)?.takeIf { flags[it]?.important == true }?.let { l.id } } }.toSet()
     }
     var sqlImportantOnly by remember { mutableStateOf(false) }
     val sqlTopic = sqlTopics.firstOrNull { SQL_TOPIC + it.id == section }
     val sqlImportantHere = sqlTopic?.lessons.orEmpty().count { it.id in sqlImportant }
     val practiceCats = remember(blobVer) { app.practice }
-    val practiceFlags = remember(flags) { flags.filter { it.key.startsWith("practice__") && !it.key.startsWith("practice__sql__") } }
+    // Everything on Practice: the drills' own flags, plus every lesson and program (the list behind the Important tile).
+    val practiceReads = remember(sqlTopics, content) { practiceReads(sqlTopics, content).map { it.uid }.toSet() }
+    val practiceFlags = remember(flags, practiceReads) { flags.filter { it.key in practiceReads || it.key.startsWith("practice__") && !it.key.startsWith("practice__sql__") } }
+    val programs = remember(content) { content.groups.firstOrNull { it.key == WRITTEN }?.topics?.firstOrNull { it.slug == LongForm.PROGRAMMING } }
     val group = content.groups.firstOrNull { it.key == section }
     val groupItems = remember(content, group) { group?.topics?.flatMap { content.items(group.key, it.slug) }.orEmpty().filter { it.isQuizzable || LongForm.isLongForm(it) } }
-    val counts = remember(groupItems, flags) { QuizPool.counts(groupItems, flags, includeLongForm = true) }
+    val counts = remember(groupItems, flags) { QuizPool.counts(if (id == ModuleId.ICT) groupItems.filter { it.topic != LongForm.PROGRAMMING } else groupItems, flags, includeLongForm = true) }
     val topicNames = remember(group) { group?.topics?.associate { it.slug to it.name }.orEmpty() }
-    val quizzableGroup = group != null && !inUtility && !inPractice && !inEquation && !inSql && !inSqlHome
+    val quizzableGroup = group != null && !inUtility && !inPractice && !inEquation && !inSql && !inSqlHome && !inProgHome
 
     var query by rememberSaveable(selected) { mutableStateOf("") }
     var debounced by rememberSaveable(selected) { mutableStateOf("") }
@@ -357,17 +365,20 @@ private fun ModuleBody(id: ModuleId, content: ModuleContent, flags: Map<String, 
                 }
             }
             items(practiceCats, key = { it.id }) { c -> PracticeCard("${c.name} Practice", "${c.topics.size} topics · ${c.topics.sumOf { t -> t.practice.size }} drills") { nav.onPractice(c.id) } }
-            val sqlParts = sqlTopics.filter { it.id != ER_TOPIC }
+            val sqlParts = sqlTopics.filter { it.id != ER_TOPIC && it.id != TPL_TOPIC }
             if (sqlParts.isNotEmpty()) item(key = "practice-sql") { PracticeCard("SQL", "${sqlParts.size} topics · ${sqlParts.sumOf { it.queries }} queries") { onSelect(SQL) } }
             sqlTopics.firstOrNull { it.id == ER_TOPIC }?.let { t ->
                 item(key = "practice-er") { PracticeCard(t.name, "${t.queries} diagram${if (t.queries == 1) "" else "s"}") { onSelect(SQL_TOPIC + t.id) } }
             }
-            content.groups.firstOrNull { it.key == WRITTEN }?.topics?.firstOrNull { it.slug == LongForm.PROGRAMMING }?.let { t ->
-                item(key = "practice-programming") { PracticeCard(t.name, "${t.count} programs") { nav.onTopic(t.group, t.slug) } }
+            programs?.let { t -> item(key = "practice-programming") { PracticeCard(t.name, "Template · ${t.count} programs") { onSelect(PROG) } } }
+        } else if (inProgHome) {
+            sqlTopics.firstOrNull { it.id == TPL_TOPIC }?.let { t ->
+                item(key = "prog-template") { PracticeCard("Template", "${t.queries}টি কৌশল, ধাপে ধাপে") { onSelect(SQL_TOPIC + t.id) } }
             }
+            programs?.let { t -> item(key = "prog-codes") { PracticeCard("Codes", "${t.count} programs") { nav.onTopic(t.group, t.slug) } } }
         } else if (inSqlHome) {
             // Two cards, like the web: Subquery and Core SQL.
-            items(sqlTopics.filter { it.id != ER_TOPIC }, key = { "sql-card-${it.id}" }) { t -> PracticeCard(t.name, "${t.queries} queries") { onSelect(SQL_TOPIC + t.id) } }
+            items(sqlTopics.filter { it.id != ER_TOPIC && it.id != TPL_TOPIC }, key = { "sql-card-${it.id}" }) { t -> PracticeCard(t.name, "${t.queries} queries") { onSelect(SQL_TOPIC + t.id) } }
         } else if (inSql) {
             // The web's lesson rail: each section's "how it runs" intro (book icon, no number), then its numbered queries.
             item(key = "sql-imp-only") {
@@ -508,7 +519,7 @@ private fun sectionIcon(id: ModuleId, key: String): ImageVector = when (if (key.
     "vocab" -> Icons.Filled.Spellcheck
     UTILITY -> Icons.Filled.Build
     EQUATION -> Icons.Filled.Functions
-    PRACTICE -> Icons.Filled.Code
+    PRACTICE, PROG -> Icons.Filled.Code
     SQL -> Icons.Filled.Storage
     ROUTINE -> Icons.Filled.Checklist
     else -> Icons.Filled.EditNote // written
@@ -518,7 +529,7 @@ private fun subModuleTitle(id: ModuleId, key: String): String = when (key) {
     "bangla" -> "বাংলা ব্যাকরণ"; "english" -> "English Grammar"; "sahitya" -> "বাংলা সাহিত্য"
     "gk" -> "সাধারণ জ্ঞান"; "livemcq" -> "LiveMCQ"; WRITTEN -> "Written"; "vocab" -> "Vocabulary"; UTILITY -> "Utility"
     "wgk" -> "Written · GK"; "wfin" -> "Written · Financial"
-    EQUATION -> "Equation"; PRACTICE -> "Practice"; SQL -> "SQL"; ROUTINE -> "Routine"
+    EQUATION -> "Equation"; PRACTICE -> "Practice"; SQL -> "SQL"; PROG -> "Programming"; ROUTINE -> "Routine"
     else -> TopicCatalog.groupTitle(key)
 }
 
@@ -527,7 +538,7 @@ private fun subModuleTagline(id: ModuleId, key: String): String? = when (key) {
     "gk" -> "Bangladesh, world & current affairs"; "livemcq" -> "Live-exam favourites by topic"; WRITTEN -> "Notes & written answers"
     "vocab" -> "Words, meanings & usage"; UTILITY -> "Formulas & English grammar"
     "mcq" -> "Objective questions by topic"; "written" -> "Long answers & explanations"; "extra" -> "Extra questions & notes"
-    "viva" -> "Oral questions & answers"; EQUATION -> "Cover & recall formulas"; PRACTICE -> "Linux drills & SQL step by step"; SQL -> "Queries step by step"
+    "viva" -> "Oral questions & answers"; EQUATION -> "Cover & recall formulas"; PRACTICE -> "Linux, SQL, ER & UML, programming"; SQL -> "Queries step by step"
     else -> null
 }
 

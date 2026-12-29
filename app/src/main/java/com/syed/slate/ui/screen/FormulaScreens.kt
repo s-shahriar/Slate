@@ -380,10 +380,19 @@ class SqlTopic(val id: String, val name: String, val sections: List<SqlSection>,
     val queries get() = lessons.count { !it.intro }
 }
 
-/** ICT » SQL Lab topics, from the rendered `web/sql_<topic>` rows the prerender tool publishes. */
+/**
+ * Lesson topics on Practice, from the rendered rows the prerender tool publishes: `web/sql_<topic>` (Subquery, Core, ER & UML)
+ * and `web/prog_template` (Programming » Template).
+ */
 object SqlLabIndex {
+    const val ER = "er_uml"
+    const val TEMPLATE = "prog_template"
+
+    /** The uid the web keys a lesson's flags, note and highlights by. */
+    fun uid(topic: SqlTopic, lesson: SqlLesson): String? = com.syed.slate.core.Uid.ict("sql", "${topic.id} / ${lesson.id}")
+
     fun topics(blobs: BlobRepository): List<SqlTopic> =
-        blobs.all("web").filter { it.first.startsWith("sql_") }.map { (_, o) ->
+        blobs.all("web").filter { it.first.startsWith("sql_") || it.first == TEMPLATE }.map { (_, o) ->
             val s = o.getJSONArray("sections")
             val l = o.getJSONArray("lessons")
             SqlTopic(
@@ -425,7 +434,7 @@ fun SqlLessonScreen(vm: SlateViewModel, lessonId: String, onBack: () -> Unit, on
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             SlateTopBar(
-                title = { BarTitle(if (lesson.intro) "কীভাবে চলে" else "%s %02d / %d".format(if (topic.id == "er_uml") "Question" else "Query", lesson.n, topic.queries), style = MaterialTheme.typography.titleLarge) },
+                title = { BarTitle(if (lesson.intro) "কীভাবে চলে" else "%s %02d / %d".format(when (topic.id) { SqlLabIndex.ER -> "Question"; SqlLabIndex.TEMPLATE -> "Template"; else -> "Query" }, lesson.n, topic.queries), style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
                 actions = {
                     IconButton(onClick = { if (uid != null) progress.update(uid, FlagRules::toggleImportant) }, enabled = uid != null) {

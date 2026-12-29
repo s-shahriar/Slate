@@ -214,13 +214,25 @@ private fun CommandsPanel(cat: Category, topic: Topic, flags: Map<String, Flag>,
     }
 }
 
+/** Something on Practice that is read, not typed: a lesson (SQL, ER & UML, Template) or a program ([lesson] null). */
+class PracticeRead(val part: String, val partName: String, val uid: String, val title: String, val sub: String, val lesson: String?)
+
+/** Every readable item on Practice, in the order of its cards. Web parity: src/data/practice/lessons.js plus the programs. */
+fun practiceReads(topics: List<SqlTopic>, content: com.syed.slate.content.ModuleContent?): List<PracticeRead> =
+    topics.flatMap { t ->
+        val name = when (t.id) { SqlLabIndex.ER -> t.name; SqlLabIndex.TEMPLATE -> "Programming · Template"; else -> "SQL · ${t.name}" }
+        t.lessons.mapNotNull { l -> SqlLabIndex.uid(t, l)?.let { PracticeRead(t.id, name, it, l.title, l.concept, l.id) } }
+    } + content?.items("written", com.syed.slate.content.LongForm.PROGRAMMING).orEmpty().mapNotNull { q ->
+        q.uid?.let { PracticeRead("codes", "Programming · Codes", it, q.question.substringBefore(':'), q.question.substringAfter(':', "").trim(), null) }
+    }
+
 /**
- * Every practice item you marked Important (or only the Weak ones), across Linux and SQL or just one of them, as one
- * drill. Web parity with PracticeImportantScreen/Run: the Important/Weak switch and a "কোনটা practice করবে" scope row
- * (সব / Linux / SQL, counts follow the switch). Changing either restarts the drill on the new selection.
+ * Every practice item you marked Important (or only the Weak ones), of every part of Practice or just one of them. Lessons
+ * and programs are a list that opens each one; Linux commands run as one drill under it. Web parity with
+ * PracticeImportantScreen/Run. Changing the switch or the part restarts the drill on the new selection.
  */
 @Composable
-fun PracticeImportantScreen(vm: SlateViewModel, onBack: () -> Unit) {
+fun PracticeImportantScreen(vm: SlateViewModel, onBack: () -> Unit, onLesson: (String) -> Unit, onProgram: (String) -> Unit) {
     val app = LocalContext.current.applicationContext as SlateApp
     val m = vm.module(ModuleId.ICT)
     val p = LocalPalette.current
@@ -231,11 +243,15 @@ fun PracticeImportantScreen(vm: SlateViewModel, onBack: () -> Unit) {
     val all = remember(blobVer) { categories.flatMap { c -> c.topics.flatMap { t -> Practice.drillableFor(c, t, tag = true).map { c.id to it } } } }
     var weakOnly by rememberSaveable { mutableStateOf(false) }
     var scope by rememberSaveable { mutableStateOf("all") }
+    val content = (m.content.state.collectAsState().value as? com.syed.slate.content.ContentState.Ready)?.content
+    val reads = remember(blobVer, content) { practiceReads(SqlLabIndex.topics(m.blobs), content) }
     val set = if (weakOnly) PoolSet.WEAK else PoolSet.IMPORTANT
-    fun count(s: PoolSet, cat: String?) = all.count { (cid, d) -> (cat == null || cid == cat) && QuizPool.matches(s, flags[d.id]) }
-    // Only categories with marked items in the current set are offered; a scope that empties falls back to all.
-    val scopes = categories.filter { count(set, it.id) > 0 }
-    val runScope = if (scopes.any { it.id == scope }) scope else "all"
+    fun count(s: PoolSet, part: String?) = all.count { (cid, d) -> (part == null || cid == part) && QuizPool.matches(s, flags[d.id]) } +
+        reads.count { (part == null || it.part == part) && QuizPool.matches(s, flags[it.uid]) }
+    // Only parts with marked items in the current set are offered; a scope that empties falls back to all.
+    val scopes = (categories.map { it.id to it.name } + reads.map { it.part to it.partName }.distinct()).filter { count(set, it.first) > 0 }
+    val runScope = if (scopes.any { it.first == scope }) scope else "all"
+    val shownReads = reads.filter { (runScope == "all" || it.part == runScope) && QuizPool.matches(set, flags[it.uid]) }
     // Items un-marked mid-drill drop out of the list, as on the web.
     val drills = all.filter { (cid, d) -> (runScope == "all" || cid == runScope) && QuizPool.matches(set, flags[d.id]) }.map { it.second }
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -248,17 +264,32 @@ fun PracticeImportantScreen(vm: SlateViewModel, onBack: () -> Unit) {
                 ScopeChip("সব Important (${count(PoolSet.IMPORTANT, null)})", !weakOnly, p.imp) { weakOnly = false }
                 ScopeChip("শুধু Weak (${count(PoolSet.WEAK, null)})", weakOnly, p.warn) { weakOnly = true }
             }
-            Text("কোনটা practice করবে", style = MaterialTheme.typography.labelMedium, color = p.text3)
+            Text("কোন অংশ দেখবে", style = MaterialTheme.typography.labelMedium, color = p.text3)
             SlateDropdown(
-                listOf(DropOption("all", "সব", count(set, null))) + scopes.map { c -> DropOption(c.id, c.name, count(set, c.id)) },
+                listOf(DropOption("all", "সব", count(set, null))) + scopes.map { (id, name) -> DropOption(id, name, count(set, id)) },
                 runScope, { scope = it },
             )
-            if (drills.isEmpty()) {
+            shownReads.groupBy { it.partName }.forEach { (name, items) ->
+                Text("$name (${items.size})", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelLarge, color = p.text3)
+                items.forEach { r ->
+                    Column(
+                        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(p.surface).border(1.dp, p.outline, MaterialTheme.shapes.large)
+                            .clickable { if (r.lesson != null) onLesson(r.lesson) else onProgram(r.uid) }.padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(r.title, style = MaterialTheme.typography.titleMedium)
+                        if (r.sub.isNotEmpty()) Text(r.sub, style = MaterialTheme.typography.bodySmall, color = p.text2)
+                        ImpWeakButtons(flags[r.uid] ?: Flag(), r.uid, m.progress)
+                    }
+                }
+            }
+            if (drills.isNotEmpty() && shownReads.isNotEmpty()) Text("লিখে practice (${drills.size})", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelLarge, color = p.text3)
+            if (drills.isEmpty() && shownReads.isEmpty()) {
                 Text(
-                    if (weakOnly) "এখনো কোনো Weak practice নেই।" else "কোনো important practice নেই — Practice বা Commands tab-এ 🔖 দিয়ে যোগ করো।",
+                    if (weakOnly) "এখনো কোনো Weak practice নেই।" else "এখনো কিছু Important করা হয়নি। Practice-এর যেকোনো জায়গায় 🔖 চাপলে সেটা এখানে আসবে।",
                     Modifier.padding(top = 24.dp), style = MaterialTheme.typography.bodyMedium, color = p.text2,
                 )
-            } else key(runScope, weakOnly) {
+            } else if (drills.isNotEmpty()) key(runScope, weakOnly) {
                 CommandPractice(drills, flags, m.progress, showFilter = false)
             }
         }

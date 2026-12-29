@@ -98,6 +98,8 @@ fun SavedScreen(
     val saved: List<Item> = remember(content, scope, flags, set) {
         scope.flatMap { g -> g.topics.flatMap { content!!.items(g.key, it.slug) } }
             .filter { (it.isQuizzable || LongForm.isLongForm(it)) && QuizPool.matches(set, it.uid?.let(flags::get)) }
+            // Programs' marks are listed on Practice » Important, like the web.
+            .filter { group != "written" || onlyTopic != null || it.topic != LongForm.PROGRAMMING }
             .filter { onlyTopic == null || (it.topic == onlyTopic && (onlySegment == null || it.segment == onlySegment)) }
     }
     val perTopic = remember(saved) { saved.groupingBy { keyOf(it) }.eachCount() }

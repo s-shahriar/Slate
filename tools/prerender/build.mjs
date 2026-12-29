@@ -1,7 +1,7 @@
 // Pre-renders the web apps' formula pages (math formulas, equations) and PUBLISHES them to Supabase, so Slate reads one
 // copy instead of a bundled one: an edit in a web project reaches Slate with `node tools/prerender/build.mjs`, no APK.
 //
-//   node tools/prerender/build.mjs [--dry] [--only=sql | --only=er]
+//   node tools/prerender/build.mjs [--dry] [--only=sql | --only=er | --only=prog]
 //
 // Needs the two web projects checked out next to Slate (GENERAL_QUIZ / ICT_QUIZ override the paths), Node, Google Chrome,
 // and each web project's SUPABASE_SERVICE_ROLE_KEY in its .env.local. Rows go to `content_blobs` (kind `web`):
@@ -387,6 +387,59 @@ async function erLab(order) {
   console.log(`er ${topic.topic}: ${topic.lessons.length} lesson(s)`)
 }
 
+/** Practice » Programming » Template: the web's player (trace.js) and css travel inside each page. */
+async function progTemplates(order) {
+  const entry = `
+    import { renderToStaticMarkup } from 'react-dom/server'
+    import data from '${IQ}/src/data/programming/templates.json'
+    import { LANGS, traceHtml } from '${IQ}/src/components/programming/trace.js'
+    import { uidFor } from '${IQ}/src/lib/qid.js'
+    const PH = ['concept', 'outer', 'inner', 'row']   // ProgrammingMode.jsx
+    // data-hl-block keys are the web's; a line that differs per language is there once per language.
+    const Text = ({ k, t }) => typeof t === 'object'
+      ? LANGS.map((g, v) => <span key={g} className="sl-version" data-v={v} hidden={v > 0} data-hl-block={g + ':' + k}>{t[g]}</span>)
+      : <span data-hl-block={k}>{t}</span>
+    const Lesson = ({ l }) => (
+      <article className="sl-lesson tp-main" data-lesson={l.id} data-hl-root={uidFor('sql', data.topic + ' / ' + l.id)}>
+        <div className="sl-meta"><span className="sl-concept">{l.concept}</span></div>
+        <h1 className="sl-title">{l.title}</h1>
+        <div className="sl-question"><div className="sl-q-head"><span className="sl-q-label">Question</span></div><p data-hl-block="question">{l.question}</p></div>
+        <div className="er-pattern"><p><b>কখন লাগবে:</b> {l.signal}</p><p><b>একই ছাঁচ:</b> {l.same}</p></div>
+        <div className="sl-vers">{LANGS.map((g, i) => <div key={g} role="tab" className={'sl-ver' + (i ? '' : ' is-on')} data-v={i}><span className="sl-ver-label">{g}</span></div>)}</div>
+        <div className="sl-steps">{l.phases.map(([title, notes], i) => (
+          <section key={i} className={'sl-step sl-ph-' + PH[i % PH.length]}>
+            <div className="sl-step-rail"><span className="sl-step-num">{i + 1}</span></div>
+            <div className="sl-step-body">
+              <div className="sl-step-head"><h3 className="sl-step-title">{title}</h3></div>
+              <ul className="sl-notes">{notes.map((t, j) => <li key={j}><Text k={'s' + (i + 1) + '.note' + j} t={t} /></li>)}</ul>
+              <div dangerouslySetInnerHTML={{ __html: traceHtml(l, i + 1) }} />
+            </div>
+          </section>
+        ))}</div>
+        <section className="sl-answer"><h2>কেন এভাবে</h2><dl className="tp-why">{l.why.map(([q, a], i) => <div key={i}><dt>{q}</dt><dd><Text k={'why' + i} t={a} /></dd></div>)}</dl></section>
+        <section className="sl-trap"><h2>সাবধান</h2><ul>{l.trap.map((t, i) => <li key={i}><Text k={'trap' + i} t={t} /></li>)}</ul></section>
+        <div className="tp-block"><b>পুরো code</b><div className="sl-editor" style={{ marginTop: 8 }}>{LANGS.map((g, v) => <pre key={g} className="tr-code sl-version" data-v={v} hidden={v > 0} data-hl-block={g + ':code'} style={{ padding: '10px 12px' }}>{l.full[g]}</pre>)}</div></div>
+        <div className="tp-block"><b>এই template যে program-এ আছে</b><div className="tp-uses">{l.uses.map(([id, name]) => <span key={id}>{name}</span>)}</div></div>
+      </article>
+    )
+    export const topic = data
+    export const html = Object.fromEntries(data.lessons.map(l => [l.id, renderToStaticMarkup(<Lesson l={l} />)]))
+  `
+  const { topic, html } = await run(entry, IQ, [])
+  const src = f => fs.readFileSync(`${IQ}/src/components/${f}`, 'utf8')
+  const style = `<style>${src('er/er.css')}${src('programming/template.css')}</style>`
+  const script = `<script>(function(){${src('programming/trace.js').replace(/^export /gm, '')}\ninstallTrace(document)})()</script>`
+  rows.ict.push({
+    kind: 'web', key: topic.topic, sort_order: order,
+    payload: {
+      id: topic.topic, name: topic.name, sections: topic.sections,
+      lessons: topic.lessons.map((l) => ({ id: l.id, kind: 'query', section: l.section, title: l.title, concept: l.concept, n: l.n, versions: 1 })),
+      html: Object.fromEntries(Object.entries(html).map(([id, h]) => [id, style + h + script])),
+    },
+  })
+  console.log(`templates: ${topic.lessons.length} lesson(s)`)
+}
+
 /** Reads KEY=value pairs from a web project's env files. */
 function envOf(project) {
   const env = {}
@@ -442,10 +495,11 @@ function katex() {
 }
 
 try {
-  // --only=sql: just the SQL lessons; --only=er: just ER & UML (nothing else rendered or published).
+  // --only=sql: just the SQL lessons; --only=er: just ER & UML; --only=prog: just the program templates.
   const only = process.argv.find(a => a.startsWith('--only='))?.slice(7)
   if (!only) { await math(); await english(); await equations(); katex(); highlightScript() }
-  if (only !== 'er') { await sqlLab('subquery', 0); await sqlLab('core', 1) }
-  if (only !== 'sql') await erLab(2)
+  if (!only || only === 'sql') { await sqlLab('subquery', 0); await sqlLab('core', 1) }
+  if (!only || only === 'er') await erLab(2)
+  if (!only || only === 'prog') await progTemplates(3)
   await publish('general', GQ); await publish('ict', IQ)
 } finally { fs.rmSync(TMP, { recursive: true, force: true }) }

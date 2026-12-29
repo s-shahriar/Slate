@@ -243,7 +243,11 @@ fun SlateNav(vm: SlateViewModel, dark: Boolean, activity: Activity) {
             Themed(Scope.ICT) { PracticeScreen(vm, e.arg("cat"), onBack = { nav.popBackStack() }) }
         }
         composable("practiceimp") {
-            Themed(Scope.ICT) { PracticeImportantScreen(vm, onBack = { nav.popBackStack() }) }
+            Themed(Scope.ICT) { PracticeImportantScreen(
+                    vm, onBack = { nav.popBackStack() },
+                    onLesson = { l -> nav.navigate("sql/$l") },
+                    onProgram = { uid -> nav.navigate("read/${ModuleId.ICT.key}/written/${LongForm.PROGRAMMING}?focus=${Uri.encode(uid)}") },
+                ) }
         }
         composable("focus") {
             Themed(Scope.GENERAL, ModuleId.GENERAL) { FocusHomeScreen(vm, onBack = { nav.popBackStack() }, onOpen = { g -> nav.navigate("focus/$g") }, onData = { nav.navigate("written/${ModuleId.GENERAL.key}") }) }
