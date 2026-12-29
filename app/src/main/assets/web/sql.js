@@ -59,40 +59,158 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
 
-/* Tap a step picture and it opens full screen at 1.25× its natural size, pannable; any tap there (or the ✕) closes it.
-   A tap that ends a text selection does nothing. Port of ict-quiz src/components/sql/vizZoom.js — keep them in step. */
+/* Tap a step picture and it opens full screen: drag to move it, pinch or the − + Fit buttons to resize it; the ✕, Back or a
+   tap on the empty area closes it. A tap that ends a text selection does nothing. The panZoom block is copied word for word
+   from ict-quiz src/components/sql/vizZoom.js. */
 (function () {
-  var SCALE = 1.25;
-  var open = null;
-  function tell(v) { if (window.Slate && window.Slate.zoomed) window.Slate.zoomed(v); }
-  function close() { if (open) { open.parentNode.removeChild(open); open = null; tell(false); } }
-  document.addEventListener('click', function (ev) {
-    if (open) return;
-    var svg = ev.target.closest && ev.target.closest('.sl-viz');
-    if (!svg) return;
-    if (String(window.getSelection ? window.getSelection() : '').trim()) return;
-    var vb = svg.viewBox && svg.viewBox.baseVal;
-    var copy = svg.cloneNode(true);
-    var w = Math.max(Math.round(((vb && vb.width) || svg.clientWidth) * SCALE), window.innerWidth - 24);
-    copy.removeAttribute('style');
-    copy.style.width = w + 'px';
-    copy.style.maxWidth = 'none';
-    var layer = document.createElement('div');
-    layer.className = 'sl-zoom';
-    layer.innerHTML = '<button class="sl-zoom-x" aria-label="Close"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
-    var pane = document.createElement('div');
-    pane.className = 'sl-zoom-pane';
-    pane.appendChild(copy);
-    layer.appendChild(pane);
-    layer.addEventListener('click', function (e) { e.stopPropagation(); close(); });
-    (document.querySelector('.sl-root') || document.body).appendChild(layer);
-    open = layer;
-    tell(true);
-    var r = svg.getBoundingClientRect();
-    var fx = r.width ? (ev.clientX - r.left) / r.width : 0.5;
-    pane.scrollLeft = Math.max(0, fx * pane.scrollWidth - pane.clientWidth / 2);
-  });
-  window.closeVizZoom = function () { if (!open) return false; close(); return true; };
+/* panZoom:start */
+// Opens `svg` full screen inside `host`; returns the function that closes it. onClose runs once, however it closes.
+function panZoom(svg, host, tapX, tapY, onClose) {
+  const START = 1.25, EDGE = 80, STEP = 1.3
+  const vb = svg.viewBox && svg.viewBox.baseVal
+  const W = (vb && vb.width) || svg.clientWidth, H = (vb && vb.height) || svg.clientHeight
+  const layer = document.createElement('div')
+  layer.className = 'sl-zoom'
+  layer.setAttribute('role', 'dialog')
+  const icon = d => '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>'
+  layer.innerHTML = '<button type="button" class="sl-zoom-x" aria-label="Close">' + icon('M6 6l12 12M18 6L6 18') + '</button>' +
+    '<div class="sl-zoom-pane"></div>' +
+    '<div class="sl-zoom-bar"><button type="button" data-z="out" aria-label="ছোট করো">' + icon('M5 12h14') + '</button>' +
+    '<button type="button" data-z="fit" aria-label="পুরোটা দেখাও">Fit</button>' +
+    '<button type="button" data-z="in" aria-label="বড় করো">' + icon('M5 12h14M12 5v14') + '</button></div>'
+  const pane = layer.querySelector('.sl-zoom-pane')
+  const copy = svg.cloneNode(true)
+  copy.removeAttribute('style')
+  pane.appendChild(copy)
+  host.appendChild(layer)
+
+  let k = 1, x = 0, y = 0
+  const vw = () => pane.clientWidth, vh = () => pane.clientHeight
+  // The whole picture, clear of the ✕ above and the buttons below.
+  const fitK = () => Math.max(0.05, Math.min((vw() - 24) / W, (vh() - 136) / H))
+  const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi)
+  // The width is set rather than a CSS scale, so lines and text stay sharp at every size.
+  const paint = () => {
+    x = clamp(x, EDGE - W * k, vw() - EDGE)
+    y = clamp(y, EDGE - H * k, vh() - EDGE)
+    copy.style.cssText = 'width:' + W * k + 'px;height:' + H * k + 'px;transform:translate(' + x + 'px,' + y + 'px)'
+  }
+  const centre = () => { x = (vw() - W * k) / 2; y = (vh() - H * k) / 2 }
+  // Resize keeping the point (px, py) of the pane where it is.
+  const zoomTo = (next, px, py) => {
+    const f = fitK(), n = clamp(next, Math.min(f, 1) / 2, Math.max(f, 1) * 6)
+    x = px - (px - x) * n / k
+    y = py - (py - y) * n / k
+    k = n
+    paint()
+  }
+  const zoomMid = f => zoomTo(k * f, vw() / 2, vh() / 2)
+  const fit = () => { k = fitK(); centre(); paint() }
+
+  // Open at a readable size; when that is bigger than the screen, start at the part that was tapped.
+  k = Math.max(fitK(), START)
+  centre()
+  if (W * k > vw() - 24) x = clamp(vw() / 2 - tapX * W * k, vw() - 12 - W * k, 12)
+  if (H * k > vh() - 136) y = clamp(vh() / 2 - tapY * H * k, vh() - 72 - H * k, 64)
+  paint()
+
+  // One finger or the mouse drags, two fingers pinch. `moved` keeps the click that ends a drag from closing the layer.
+  const at = new Map()
+  let moved = false, sx = 0, sy = 0
+  const local = e => { const r = pane.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] }
+  const pinch = () => { const [a, b] = [...at.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 } }
+  pane.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    if (!at.size) { moved = false; [sx, sy] = local(e) }
+    if (at.size < 2) at.set(e.pointerId, local(e))
+  })
+  pane.addEventListener('pointermove', e => {
+    if (!at.has(e.pointerId)) return
+    if (e.pointerType === 'mouse' && !e.buttons) return up(e) // released outside the window
+    const p = local(e), was = at.get(e.pointerId)
+    if (at.size === 2) {
+      const a = pinch()
+      at.set(e.pointerId, p)
+      const b = pinch()
+      moved = true
+      x += b.x - a.x; y += b.y - a.y
+      zoomTo(k * b.d / a.d, b.x, b.y)
+      return
+    }
+    if (!moved) {
+      if (Math.hypot(p[0] - sx, p[1] - sy) < 6) return
+      moved = true
+      layer.classList.add('is-grabbing')
+      try { pane.setPointerCapture(e.pointerId) } catch { /* still drags inside the pane */ }
+    }
+    at.set(e.pointerId, p)
+    x += p[0] - was[0]; y += p[1] - was[1]
+    paint()
+  })
+  const up = e => { at.delete(e.pointerId); if (!at.size) layer.classList.remove('is-grabbing') }
+  pane.addEventListener('pointerup', up)
+  pane.addEventListener('pointercancel', up)
+  layer.addEventListener('wheel', e => {
+    e.preventDefault()
+    const [px, py] = local(e)
+    const dy = e.deltaY * (e.deltaMode === 1 ? 33 : 1) // Firefox counts in lines
+    zoomTo(k * Math.exp(-clamp(dy, -120, 120) * (e.ctrlKey ? 0.01 : 0.002)), px, py)
+  }, { passive: false })
+
+  const onKey = e => {
+    if (e.key === 'Escape') return close()
+    if (e.ctrlKey || e.metaKey || e.altKey) return
+    const pan = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] }[e.key]
+    if (pan) { x += pan[0]; y += pan[1]; paint() }
+    else if (e.key === '+' || e.key === '=') zoomMid(STEP)
+    else if (e.key === '-') zoomMid(1 / STEP)
+    else if (e.key === '0') fit()
+    else return
+    e.preventDefault()
+  }
+  let open = true
+  const close = () => {
+    if (!open) return
+    open = false
+    layer.remove()
+    document.removeEventListener('keydown', onKey)
+    window.removeEventListener('resize', paint)
+    onClose()
+  }
+  // Chrome swallows the click of the first tap after a quick flick, so for touch the buttons act on the release itself.
+  const press = b => (b.dataset.z === 'fit' ? fit() : zoomMid(b.dataset.z === 'in' ? STEP : 1 / STEP))
+  let released = 0
+  layer.addEventListener('pointerup', e => {
+    if (e.pointerType === 'mouse' || !(e.target instanceof Element)) return
+    const b = e.target.closest('[data-z]')
+    if (b) { released = Date.now(); press(b) }
+    // Closing waits for the click, which would otherwise land on the page underneath.
+    else if (e.target.closest('.sl-zoom-x')) setTimeout(close, 300)
+  })
+  layer.addEventListener('click', e => {
+    e.stopPropagation()
+    const b = e.target.closest('[data-z]')
+    if (b) return Date.now() - released > 500 && press(b)
+    if (e.target.closest('.sl-zoom-x')) return close()
+    if (!moved && e.target === pane) close()
+  })
+  document.addEventListener('keydown', onKey)
+  window.addEventListener('resize', paint)
+  return close
+}
+/* panZoom:end */
+
+  let close = null
+  const tell = v => { if (window.Slate && window.Slate.zoomed) window.Slate.zoomed(v) }
+  document.addEventListener('click', ev => {
+    const svg = ev.target.closest && ev.target.closest('.sl-viz')
+    if (!svg || close) return
+    if (String(window.getSelection ? window.getSelection() : '').trim()) return
+    const r = svg.getBoundingClientRect()
+    close = panZoom(svg, document.querySelector('.sl-root') || document.body, (ev.clientX - r.left) / (r.width || 1), (ev.clientY - r.top) / (r.height || 1), () => { close = null; tell(false) })
+    tell(true)
+  })
+  window.closeVizZoom = () => { if (!close) return false; close(); return true }
 })();
 
 /* Eye mode on the query panel only (port of ict-quiz SqlMode.jsx QueryPanel — keep them in step): the query is blurred
