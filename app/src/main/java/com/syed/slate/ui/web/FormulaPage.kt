@@ -182,7 +182,7 @@ fun FormulaPage(
             (if (kind.highlights) QuietSelectionWebView(c) else WebView(c)).apply {
                 settings.javaScriptEnabled = true // only our own page, and only its controller script
                 settings.allowFileAccess = false; settings.allowContentAccess = false
-                settings.blockNetworkLoads = true; settings.domStorageEnabled = false
+                settings.blockNetworkLoads = true; settings.domStorageEnabled = true  // the template player keeps its autoplay and speed
                 settings.setSupportZoom(false); settings.textZoom = 100
                 overScrollMode = WebView.OVER_SCROLL_NEVER
                 setBackgroundColor(palette.bg.toArgb())

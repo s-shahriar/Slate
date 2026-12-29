@@ -392,7 +392,7 @@ async function progTemplates(order) {
   const entry = `
     import { renderToStaticMarkup } from 'react-dom/server'
     import data from '${IQ}/src/data/programming/templates.json'
-    import { LANGS, traceHtml } from '${IQ}/src/components/programming/trace.js'
+    import { LANGS, codeHtml, traceHtml } from '${IQ}/src/components/programming/trace.js'
     import { uidFor } from '${IQ}/src/lib/qid.js'
     const PH = ['concept', 'outer', 'inner', 'row']   // ProgrammingMode.jsx
     // data-hl-block keys are the web's; a line that differs per language is there once per language.
@@ -405,7 +405,7 @@ async function progTemplates(order) {
         <h1 className="sl-title">{l.title}</h1>
         <div className="sl-question"><div className="sl-q-head"><span className="sl-q-label">Question</span></div><p data-hl-block="question">{l.question}</p></div>
         <div className="er-pattern"><p><b>কখন লাগবে:</b> {l.signal}</p><p><b>একই ছাঁচ:</b> {l.same}</p></div>
-        <div className="sl-vers">{LANGS.map((g, i) => <div key={g} role="tab" className={'sl-ver' + (i ? '' : ' is-on')} data-v={i}><span className="sl-ver-label">{g}</span></div>)}</div>
+        <div className="sl-steps-head"><h2>ধাপে ধাপে</h2><div className="tp-langs">{LANGS.map((g, i) => <div key={g} role="tab" className={'sl-ver' + (i ? '' : ' is-on')} data-v={i}>{g}</div>)}</div></div>
         <div className="sl-steps">{l.phases.map(([title, notes], i) => (
           <section key={i} className={'sl-step sl-ph-' + PH[i % PH.length]}>
             <div className="sl-step-rail"><span className="sl-step-num">{i + 1}</span></div>
@@ -418,7 +418,10 @@ async function progTemplates(order) {
         ))}</div>
         <section className="sl-answer"><h2>কেন এভাবে</h2><dl className="tp-why">{l.why.map(([q, a], i) => <div key={i}><dt>{q}</dt><dd><Text k={'why' + i} t={a} /></dd></div>)}</dl></section>
         <section className="sl-trap"><h2>সাবধান</h2><ul>{l.trap.map((t, i) => <li key={i}><Text k={'trap' + i} t={t} /></li>)}</ul></section>
-        <div className="tp-block"><b>পুরো code</b><div className="sl-editor" style={{ marginTop: 8 }}>{LANGS.map((g, v) => <pre key={g} className="tr-code sl-version" data-v={v} hidden={v > 0} data-hl-block={g + ':code'} style={{ padding: '10px 12px' }}>{l.full[g]}</pre>)}</div></div>
+        <div className="sl-editor tp-ide">
+          <div className="sl-editor-bar"><i className="sl-dot" /><i className="sl-dot" /><i className="sl-dot" />{['main.c', 'Main.java'].map((f, v) => <span key={f} className="sl-editor-name sl-version" data-v={v} hidden={v > 0}>{f}</span>)}</div>
+          {LANGS.map((g, v) => <pre key={g} className="tr-code sl-version" data-v={v} hidden={v > 0} data-hl-block={g + ':code'} dangerouslySetInnerHTML={{ __html: codeHtml(l.full[g]) }} />)}
+        </div>
         <div className="tp-block"><b>এই template যে program-এ আছে</b><div className="tp-uses">{l.uses.map(([id, name]) => <span key={id}>{name}</span>)}</div></div>
       </article>
     )

@@ -85,7 +85,7 @@ object FormulaIndex {
 
 /** Shown when a page's rows have not been downloaded yet (first launch without a connection). */
 @Composable
-private fun NotDownloaded(title: String, onBack: () -> Unit) {
+internal fun NotDownloaded(title: String, onBack: () -> Unit) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {

@@ -52,6 +52,7 @@ import com.syed.slate.ui.screen.ModeSelectScreen
 import com.syed.slate.ui.screen.ModuleNav
 import com.syed.slate.ui.screen.ModuleScreen
 import com.syed.slate.ui.screen.PracticeImportantScreen
+import com.syed.slate.ui.screen.ProgramScreen
 import com.syed.slate.ui.screen.PracticeScreen
 import com.syed.slate.ui.screen.QuizScreen
 import com.syed.slate.ui.screen.ReaderScreen
@@ -153,13 +154,15 @@ fun SlateNav(vm: SlateViewModel, dark: Boolean, activity: Activity) {
                         onEquation = { t -> nav.navigate("equation/$t") },
                         onEquationImportant = { nav.navigate("equation_important") },
                         onSql = { l -> nav.navigate("sql/$l") },
+                        onProgram = { uid -> nav.navigate("program/${Uri.encode(uid)}") },
                         onAdmin = { nav.navigate("admin") },
                         onRoutine = { nav.navigate("routine/${id.key}") },
                         onFocus = { nav.navigate("focus") },
                         onWrittenSaved = { nav.navigate("wsaved/important") },
                         onSearchHit = { item ->
                             val dest = if (LongForm.isLongForm(item)) "read" else "study"
-                            nav.navigate("$dest/${id.key}/${item.group}/${item.topic}?focus=${Uri.encode(item.uid ?: "")}")
+                            if (item.group == "written" && item.topic == LongForm.PROGRAMMING) nav.navigate("program/${Uri.encode(item.uid ?: "")}")
+                            else nav.navigate("$dest/${id.key}/${item.group}/${item.topic}?focus=${Uri.encode(item.uid ?: "")}")
                         },
                     ),
                 )
@@ -239,6 +242,11 @@ fun SlateNav(vm: SlateViewModel, dark: Boolean, activity: Activity) {
                 SqlLessonScreen(vm, e.arg("l"), onBack = { nav.popBackStack() }, onOpen = { l -> nav.navigate("sql/$l") { popUpTo("sql/{l}") { inclusive = true } } })
             }
         }
+        composable("program/{uid}") { e ->
+            Themed(Scope.ICT, ModuleId.ICT) {
+                ProgramScreen(vm, e.arg("uid"), onBack = { nav.popBackStack() }, onOpen = { u -> nav.navigate("program/${Uri.encode(u)}") { popUpTo("program/{uid}") { inclusive = true } } })
+            }
+        }
         composable("practice/{cat}") { e ->
             Themed(Scope.ICT) { PracticeScreen(vm, e.arg("cat"), onBack = { nav.popBackStack() }) }
         }
@@ -246,7 +254,7 @@ fun SlateNav(vm: SlateViewModel, dark: Boolean, activity: Activity) {
             Themed(Scope.ICT) { PracticeImportantScreen(
                     vm, onBack = { nav.popBackStack() },
                     onLesson = { l -> nav.navigate("sql/$l") },
-                    onProgram = { uid -> nav.navigate("read/${ModuleId.ICT.key}/written/${LongForm.PROGRAMMING}?focus=${Uri.encode(uid)}") },
+                    onProgram = { uid -> nav.navigate("program/${Uri.encode(uid)}") },
                 ) }
         }
         composable("focus") {

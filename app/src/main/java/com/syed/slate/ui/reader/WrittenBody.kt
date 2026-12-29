@@ -285,14 +285,34 @@ object WrittenLang {
 
 private val LANG_FIELDS = listOf("code", "codeLang", "image", "summary", "points", "diagram", "table", "mistakes", "mnemonic")
 
+/** What a [WrittenBody] shows when its page has tabs of its own (ProgramScreen): code and explanation, the table, or mistakes and Java vs C. */
+enum class BodyPart { MAIN, TABLE, EXTRA }
+
+/** C | Java, small enough to share a row; the choice is [WrittenLang]'s, kept for every program. */
+@Composable
+fun LangToggle(modifier: Modifier = Modifier) {
+    val p = LocalPalette.current
+    val ctx = LocalContext.current
+    remember { WrittenLang.init(ctx) }
+    Row(modifier.clip(MaterialTheme.shapes.medium).background(p.elevated).border(1.dp, p.outline, MaterialTheme.shapes.medium).padding(4.dp)) {
+        listOf("C", "Java").forEach { l ->
+            val on = l.equals(WrittenLang.current, true)
+            Box(
+                Modifier.clip(MaterialTheme.shapes.small).background(if (on) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent)
+                    .clickable { WrittenLang.set(l) }.padding(horizontal = 11.dp, vertical = 9.dp),
+            ) { Text(l, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = if (on) MaterialTheme.colorScheme.onPrimary else p.text2) }
+        }
+    }
+}
+
 /** The answer, in the order the web shows it: language tabs, code, image, summary, points, diagram, table, mistakes, mnemonic, Java-vs-C table, extended. */
 @Composable
-fun WrittenBody(a: JSONObject, modifier: Modifier = Modifier, uid: String? = null, animation: com.syed.slate.ui.web.AnswerAnimation? = null) {
+fun WrittenBody(a: JSONObject, modifier: Modifier = Modifier, uid: String? = null, animation: com.syed.slate.ui.web.AnswerAnimation? = null, part: BodyPart? = null) {
     val ctx = LocalContext.current
     remember { WrittenLang.init(ctx) }
     val variantsJson = a.optJSONArray("variants")
     val variants = remember(a) { if (variantsJson == null) emptyList() else List(variantsJson.length()) { variantsJson.optJSONObject(it) }.filterNotNull().filter { it.str("lang") != null } }
-    if (variants.isEmpty()) { WrittenBodyContent(a, modifier, uid, { it }, a, animation); return }
+    if (variants.isEmpty()) { WrittenBodyContent(a, modifier, uid, { it }, a, animation, part); return }
     val baseLang = a.str("lang") ?: a.str("codeLang")?.let { if (it.equals("c", true)) "C" else it } ?: "Code"
     val langs = (listOf(baseLang) + variants.map { it.getString("lang") }).sortedBy { if (it.equals("c", true)) 0 else 1 }
     val active = langs.firstOrNull { it.equals(WrittenLang.current, true) } ?: langs.first()
@@ -302,8 +322,8 @@ fun WrittenBody(a: JSONObject, modifier: Modifier = Modifier, uid: String? = nul
     }
     val bk: (String) -> String = { k -> if (variant != null && variant.has(k.substringBefore('.'))) "${variant.getString("lang")}:$k" else k }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        LangTabs(langs, active) { WrittenLang.set(it) }
-        WrittenBodyContent(merged, Modifier, uid, bk, a, animation)
+        if (part == null) LangTabs(langs, active) { WrittenLang.set(it) }
+        WrittenBodyContent(merged, Modifier, uid, bk, a, animation, part)
     }
 }
 
@@ -330,9 +350,12 @@ private fun LangTabs(langs: List<String>, active: String, onPick: (String) -> Un
 }
 
 @Composable
-private fun WrittenBodyContent(a: JSONObject, modifier: Modifier, uid: String?, bk: (String) -> String, base: JSONObject, animation: com.syed.slate.ui.web.AnswerAnimation?) {
+private fun WrittenBodyContent(a: JSONObject, modifier: Modifier, uid: String?, bk: (String) -> String, base: JSONObject, animation: com.syed.slate.ui.web.AnswerAnimation?, part: BodyPart? = null) {
     val p = LocalPalette.current
     val primary = MaterialTheme.colorScheme.primary
+    val main = part == null || part == BodyPart.MAIN
+    val table = part == null || part == BodyPart.TABLE
+    val extra = part == null || part == BodyPart.EXTRA
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         // General's short-answer questions (Written » GK / Financial): the answer itself, block key "answer" like the web.
         a.str("answer")?.let { ans ->
@@ -347,12 +370,12 @@ private fun WrittenBodyContent(a: JSONObject, modifier: Modifier, uid: String?, 
                 HText(uid, bk("answer"), ans, style = MaterialTheme.typography.bodyLarge)
             }
         }
-        a.str("code")?.let { CoverableCode(a.str("codeLang") ?: "Code", it, a.str("codeLang"), uid, bk("code")) }
-        a.str("image")?.let { AnswerImage(it) }
+        if (main) a.str("code")?.let { CoverableCode(a.str("codeLang") ?: "Code", it, a.str("codeLang"), uid, bk("code")) }
+        if (main) a.str("image")?.let { AnswerImage(it) }
 
         // সংক্ষেপ — the summary, a string or a list of lines. Web `.written-summary`:
         // topic-coloured hairline border, small tracked label, lines divided by hairlines.
-        a.opt("summary")?.let { s ->
+        if (main) a.opt("summary")?.let { s ->
             val lines = if (s is JSONArray) s.strings() else listOf(s.toString())
             if (lines.isNotEmpty()) Column(
                 Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
@@ -374,27 +397,27 @@ private fun WrittenBodyContent(a: JSONObject, modifier: Modifier, uid: String?, 
             }
         }
 
-        animation?.let { com.syed.slate.ui.web.AnimationBlock(it, uid) }
+        if (main) animation?.let { com.syed.slate.ui.web.AnimationBlock(it, uid) }
 
-        a.optJSONArray("points")?.let { Points(it, uid, bk) }
+        if (main) a.optJSONArray("points")?.let { Points(it, uid, bk) }
 
-        a.str("diagram")?.let { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { BlockLabel("Diagram"); DiagramBlock(it, uid = uid, block = bk("diagram")) } }
+        if (main) a.str("diagram")?.let { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { BlockLabel("Diagram"); DiagramBlock(it, uid = uid, block = bk("diagram")) } }
 
-        a.optJSONObject("table")?.takeIf { (it.optJSONArray("rows")?.length() ?: 0) > 0 }?.let { t ->
+        if (table) a.optJSONObject("table")?.takeIf { (it.optJSONArray("rows")?.length() ?: 0) > 0 }?.let { t ->
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                BlockLabel("তুলনা")
+                if (part == null) BlockLabel("তুলনা")
                 DataTable(t.optJSONArray("headers")?.strings(), rows(t.getJSONArray("rows")), uid = uid, prefix = bk("table"))
             }
         }
 
-        a.optJSONArray("mistakes")?.takeIf { it.length() > 0 }?.let { m ->
+        if (extra) a.optJSONArray("mistakes")?.takeIf { it.length() > 0 }?.let { m ->
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 BlockLabel("সাধারণ ভুল")
                 DataTable(listOf("❌ ভুল ধারণা", "✅ আসল কথা"), rows(m), uid = uid, prefix = bk("mistakes"))
             }
         }
 
-        a.str("mnemonic")?.let {
+        if (main) a.str("mnemonic")?.let {
             Row(
                 Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(p.elevated).padding(14.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -404,7 +427,7 @@ private fun WrittenBodyContent(a: JSONObject, modifier: Modifier, uid: String?, 
             }
         }
 
-        base.optJSONObject("langDiff")?.takeIf { (it.optJSONArray("rows")?.length() ?: 0) > 0 }?.let { d ->
+        if (extra) base.optJSONObject("langDiff")?.takeIf { (it.optJSONArray("rows")?.length() ?: 0) > 0 }?.let { d ->
             val headers = d.optJSONArray("headers")?.strings() ?: listOf("Java", "C")
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 BlockLabel(headers.take(2).joinToString(" বনাম "))
@@ -412,7 +435,7 @@ private fun WrittenBodyContent(a: JSONObject, modifier: Modifier, uid: String?, 
             }
         }
 
-        a.optJSONObject("extended")?.let { Extended(it, uid) }
+        if (main) a.optJSONObject("extended")?.let { Extended(it, uid) }
     }
 }
 

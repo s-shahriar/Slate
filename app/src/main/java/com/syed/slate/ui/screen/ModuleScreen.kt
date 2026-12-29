@@ -136,6 +136,7 @@ class ModuleNav(
     val onEquation: (String) -> Unit,
     val onEquationImportant: () -> Unit = {},
     val onSql: (String) -> Unit = {},
+    val onProgram: (String) -> Unit = {},
     val onAdmin: () -> Unit = {},
     val onRoutine: () -> Unit = {},
     val onFocus: () -> Unit = {},
@@ -154,6 +155,7 @@ private const val ER_TOPIC = SqlLabIndex.ER
 /** Practice » Programming: two cards, Template (lesson pages) and Codes (the programs). */
 private const val PROG = "prog"
 private const val TPL_TOPIC = SqlLabIndex.TEMPLATE
+private const val CODES = "codes"
 private const val WRITTEN = "written"
 private const val UTILITY = "utility"
 private const val ROUTINE = "routine"
@@ -180,7 +182,7 @@ fun ModuleScreen(vm: SlateViewModel, id: ModuleId, nav: ModuleNav) {
         selected = when {
             s == "wgk" || s == "wfin" -> WRITTEN
             s == SQL || s == PROG || s == SQL_TOPIC + ER_TOPIC -> PRACTICE
-            s == SQL_TOPIC + TPL_TOPIC -> PROG
+            s == CODES || s == SQL_TOPIC + TPL_TOPIC -> PROG
             s?.startsWith(SQL_TOPIC) == true -> SQL
             else -> null
         }
@@ -277,6 +279,7 @@ private fun ModuleBody(id: ModuleId, content: ModuleContent, flags: Map<String, 
     val inEquation = id == ModuleId.ICT && section == EQUATION
     val inSqlHome = id == ModuleId.ICT && section == SQL
     val inProgHome = id == ModuleId.ICT && section == PROG
+    val inCodes = id == ModuleId.ICT && section == CODES
     val inSql = id == ModuleId.ICT && section.startsWith(SQL_TOPIC)
     val app = LocalContext.current.applicationContext as SlateApp
     val blobVer by app.module(ModuleId.ICT).blobs.version.collectAsState()
@@ -285,13 +288,9 @@ private fun ModuleBody(id: ModuleId, content: ModuleContent, flags: Map<String, 
     // Live group uids, so a star on a since-deleted group never inflates the Important count (the web intersects the same way).
     val equationLiveUids = remember(equationPages) { equationPages.flatMap { equationGroupUids(it.second) }.toSet() }
     val sqlTopics = remember(blobVer) { SqlLabIndex.topics(app.module(ModuleId.ICT).blobs) }
-    // SQL Lab Important: the web's flag on uidFor('sql', '<topic> / <lesson id>'), the uid its note and preferred version use.
-    val sqlImportant = remember(sqlTopics, flags) {
-        sqlTopics.flatMap { t -> t.lessons.mapNotNull { l -> SqlLabIndex.uid(t, l)?.takeIf { flags[it]?.important == true }?.let { l.id } } }.toSet()
-    }
-    var sqlImportantOnly by remember { mutableStateOf(false) }
+    var railFilter by remember(section) { mutableStateOf<PoolSet?>(null) }
     val sqlTopic = sqlTopics.firstOrNull { SQL_TOPIC + it.id == section }
-    val sqlImportantHere = sqlTopic?.lessons.orEmpty().count { it.id in sqlImportant }
+    val codes = remember(content) { programsOf(content) }
     val practiceCats = remember(blobVer) { app.practice }
     // Everything on Practice: the drills' own flags, plus every lesson and program (the list behind the Important tile).
     val practiceReads = remember(sqlTopics, content) { practiceReads(sqlTopics, content).map { it.uid }.toSet() }
@@ -301,7 +300,7 @@ private fun ModuleBody(id: ModuleId, content: ModuleContent, flags: Map<String, 
     val groupItems = remember(content, group) { group?.topics?.flatMap { content.items(group.key, it.slug) }.orEmpty().filter { it.isQuizzable || LongForm.isLongForm(it) } }
     val counts = remember(groupItems, flags) { QuizPool.counts(if (id == ModuleId.ICT) groupItems.filter { it.topic != LongForm.PROGRAMMING } else groupItems, flags, includeLongForm = true) }
     val topicNames = remember(group) { group?.topics?.associate { it.slug to it.name }.orEmpty() }
-    val quizzableGroup = group != null && !inUtility && !inPractice && !inEquation && !inSql && !inSqlHome && !inProgHome
+    val quizzableGroup = group != null && !inUtility && !inPractice && !inEquation && !inSql && !inSqlHome && !inProgHome && !inCodes
 
     var query by rememberSaveable(selected) { mutableStateOf("") }
     var debounced by rememberSaveable(selected) { mutableStateOf("") }
@@ -373,54 +372,24 @@ private fun ModuleBody(id: ModuleId, content: ModuleContent, flags: Map<String, 
             programs?.let { t -> item(key = "practice-programming") { PracticeCard(t.name, "Template · ${t.count} programs") { onSelect(PROG) } } }
         } else if (inProgHome) {
             sqlTopics.firstOrNull { it.id == TPL_TOPIC }?.let { t ->
-                item(key = "prog-template") { PracticeCard("Template", "${t.queries}টি কৌশল, ধাপে ধাপে") { onSelect(SQL_TOPIC + t.id) } }
+                item(key = "prog-template") { PracticeCard("Template", "", t.queries) { onSelect(SQL_TOPIC + t.id) } }
             }
-            programs?.let { t -> item(key = "prog-codes") { PracticeCard("Codes", "${t.count} programs") { nav.onTopic(t.group, t.slug) } } }
+            if (codes.isNotEmpty()) item(key = "prog-codes") { PracticeCard("Codes", "", codes.size) { onSelect(CODES) } }
         } else if (inSqlHome) {
             // Two cards, like the web: Subquery and Core SQL.
             items(sqlTopics.filter { it.id != ER_TOPIC && it.id != TPL_TOPIC }, key = { "sql-card-${it.id}" }) { t -> PracticeCard(t.name, "${t.queries} queries") { onSelect(SQL_TOPIC + t.id) } }
         } else if (inSql) {
             // The web's lesson rail: each section's "how it runs" intro (book icon, no number), then its numbered queries.
-            item(key = "sql-imp-only") {
-                Row(
-                    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
-                        .background(if (sqlImportantOnly) p.imp.copy(alpha = .12f) else p.surface)
-                        .clickable { sqlImportantOnly = !sqlImportantOnly }.padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Icon(if (sqlImportantOnly) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder, null, Modifier.size(20.dp), tint = p.imp)
-                    Text(if (sqlImportantOnly) "শুধু Important দেখাচ্ছে" else "শুধু Important", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                    Text("$sqlImportantHere", style = MaterialTheme.typography.labelLarge, color = p.imp)
+            val rows = sqlTopic?.let { t ->
+                t.sections.map { sec ->
+                    RailGroup(sec.title, sec.level, t.lessons.filter { it.section == sec.id }.map { l ->
+                        RailRow("${t.id}-${l.id}", l.n, l.title, if (l.versions > 1) "${l.concept} · ${l.versions} versions" else l.concept, SqlLabIndex.uid(t, l)) { nav.onSql(l.id) }
+                    })
                 }
-            }
-            if (sqlImportantOnly && sqlImportantHere == 0) item(key = "sql-imp-empty") {
-                Text("এখনো কোনো lesson Important করা হয়নি — lesson খুলে উপরের 🔖 চাপো।", Modifier.padding(8.dp), style = MaterialTheme.typography.bodyMedium, color = p.text3)
-            }
-            sqlTopic?.let { t ->
-                t.sections.forEach { sec ->
-                    val shown = t.lessons.filter { it.section == sec.id && (!sqlImportantOnly || it.id in sqlImportant) }
-                    if (shown.isEmpty()) return@forEach
-                    item(key = "sql-${t.id}-${sec.id}") {
-                        Text(sec.title, Modifier.padding(top = 8.dp, start = 4.dp), style = MaterialTheme.typography.labelLarge, color = sqlLevelColor(sec.level))
-                    }
-                    items(shown, key = { "sql-${t.id}-${it.id}" }) { l ->
-                        Row(
-                            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(p.surface).border(1.dp, p.outline, MaterialTheme.shapes.large).clickable { nav.onSql(l.id) }
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        ) {
-                            if (l.intro) Icon(Icons.AutoMirrored.Filled.MenuBook, null, Modifier.size(20.dp), tint = p.text3)
-                            else Text("%02d".format(l.n), style = MaterialTheme.typography.labelLarge, color = sqlLevelColor(sec.level))
-                            Column(Modifier.weight(1f)) {
-                                Text(l.title, style = MaterialTheme.typography.titleMedium, color = if (l.intro) p.text2 else MaterialTheme.colorScheme.onSurface)
-                                Text(if (l.versions > 1) "${l.concept} · ${l.versions} versions" else l.concept, style = MaterialTheme.typography.labelMedium, color = p.text3)
-                            }
-                            if (l.id in sqlImportant) Icon(Icons.Filled.Bookmark, "Important", Modifier.size(18.dp), tint = p.imp)
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = p.text3)
-                        }
-                    }
-                }
-            }
+            }.orEmpty()
+            rail(rows, flags, railFilter) { railFilter = it }
+        } else if (inCodes) {
+            rail(codes.groupBy { it.group }.map { (g, ps) -> RailGroup(g, ps.first().level, ps.map { q -> RailRow(q.item.id, q.n, q.title, "", q.item.uid) { nav.onProgram(q.item.uid!!) } }) }, flags, railFilter) { railFilter = it }
         } else if (inEquation) {
             // Every starred group across the topics, like the web's Important card on the Equation tab.
             item(key = "equation-actions") {
@@ -494,7 +463,7 @@ private fun ModuleBody(id: ModuleId, content: ModuleContent, flags: Map<String, 
 
 /** One entry of ICT » Practice and of Practice » SQL: name, size, chevron. */
 @Composable
-private fun PracticeCard(title: String, sub: String, onClick: () -> Unit) {
+private fun PracticeCard(title: String, sub: String, count: Int? = null, onClick: () -> Unit) {
     val p = LocalPalette.current
     Row(
         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(p.surface).border(1.dp, p.outline, MaterialTheme.shapes.large).clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 16.dp),
@@ -502,9 +471,63 @@ private fun PracticeCard(title: String, sub: String, onClick: () -> Unit) {
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(sub, style = MaterialTheme.typography.labelMedium, color = p.text3)
+            if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.labelMedium, color = p.text3)
         }
+        count?.let { Text("$it", Modifier.padding(end = 6.dp), style = MaterialTheme.typography.labelLarge, color = p.text3) }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = p.text3)
+    }
+}
+
+/** One line of a lesson list: [n] null = an unnumbered intro. */
+private class RailRow(val key: String, val n: Int?, val title: String, val sub: String, val uid: String?, val open: () -> Unit)
+private class RailGroup(val title: String, val level: String, val rows: List<RailRow>)
+
+/** The lesson list of SQL, ER & UML, Template and Codes: Important / Weak switches, then numbered lines under their group. */
+private fun androidx.compose.foundation.lazy.LazyListScope.rail(groups: List<RailGroup>, flags: Map<String, Flag>, filter: PoolSet?, onFilter: (PoolSet?) -> Unit) {
+    val all = groups.flatMap { it.rows }
+    fun marked(s: PoolSet, r: RailRow) = QuizPool.matches(s, r.uid?.let { flags[it] })
+    item(key = "rail-filter") {
+        val p = LocalPalette.current
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            listOf(Triple(PoolSet.IMPORTANT, "Important", Icons.Filled.Bookmark to p.imp), Triple(PoolSet.WEAK, "Weak", Icons.Filled.LocalFireDepartment to p.warn)).forEach { (s, name, look) ->
+                val on = filter == s
+                Row(
+                    Modifier.weight(1f).clip(MaterialTheme.shapes.medium).background(if (on) look.second.copy(alpha = .14f) else p.surface)
+                        .border(1.dp, if (on) look.second else p.outline, MaterialTheme.shapes.medium).clickable { onFilter(if (on) null else s) }.padding(horizontal = 14.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(look.first, null, Modifier.size(18.dp), tint = look.second)
+                    Text("শুধু $name", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${all.count { marked(s, it) }}", style = MaterialTheme.typography.labelLarge, color = look.second)
+                }
+            }
+        }
+    }
+    if (filter != null && all.none { marked(filter, it) }) item(key = "rail-empty") {
+        Text("এখনো কোনোটা ${if (filter == PoolSet.WEAK) "Weak" else "Important"} করা হয়নি।", Modifier.padding(8.dp), style = MaterialTheme.typography.bodyMedium, color = LocalPalette.current.text3)
+    }
+    groups.forEach { g ->
+        val shown = g.rows.filter { filter == null || marked(filter, it) }
+        if (shown.isEmpty()) return@forEach
+        item(key = "rail-g-${g.title}") { Text(g.title, Modifier.padding(top = 8.dp, start = 4.dp), style = MaterialTheme.typography.labelLarge, color = sqlLevelColor(g.level)) }
+        items(shown, key = { "rail-${it.key}" }) { r ->
+            val p = LocalPalette.current
+            Row(
+                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(p.surface).border(1.dp, p.outline, MaterialTheme.shapes.large).clickable(onClick = r.open)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                if (r.n == null) Icon(Icons.AutoMirrored.Filled.MenuBook, null, Modifier.size(20.dp), tint = p.text3)
+                else Text("%02d".format(r.n), style = MaterialTheme.typography.labelLarge, color = sqlLevelColor(g.level))
+                Column(Modifier.weight(1f)) {
+                    Text(r.title, style = MaterialTheme.typography.titleMedium, color = if (r.n == null) p.text2 else MaterialTheme.colorScheme.onSurface)
+                    if (r.sub.isNotEmpty()) Text(r.sub, style = MaterialTheme.typography.labelMedium, color = p.text3)
+                }
+                if (marked(PoolSet.WEAK, r)) Icon(Icons.Filled.LocalFireDepartment, "Weak", Modifier.size(18.dp), tint = p.warn)
+                if (marked(PoolSet.IMPORTANT, r)) Icon(Icons.Filled.Bookmark, "Important", Modifier.size(18.dp), tint = p.imp)
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = p.text3)
+            }
+        }
     }
 }
 
@@ -519,7 +542,7 @@ private fun sectionIcon(id: ModuleId, key: String): ImageVector = when (if (key.
     "vocab" -> Icons.Filled.Spellcheck
     UTILITY -> Icons.Filled.Build
     EQUATION -> Icons.Filled.Functions
-    PRACTICE, PROG -> Icons.Filled.Code
+    PRACTICE, PROG, CODES -> Icons.Filled.Code
     SQL -> Icons.Filled.Storage
     ROUTINE -> Icons.Filled.Checklist
     else -> Icons.Filled.EditNote // written
@@ -529,7 +552,7 @@ private fun subModuleTitle(id: ModuleId, key: String): String = when (key) {
     "bangla" -> "বাংলা ব্যাকরণ"; "english" -> "English Grammar"; "sahitya" -> "বাংলা সাহিত্য"
     "gk" -> "সাধারণ জ্ঞান"; "livemcq" -> "LiveMCQ"; WRITTEN -> "Written"; "vocab" -> "Vocabulary"; UTILITY -> "Utility"
     "wgk" -> "Written · GK"; "wfin" -> "Written · Financial"
-    EQUATION -> "Equation"; PRACTICE -> "Practice"; SQL -> "SQL"; PROG -> "Programming"; ROUTINE -> "Routine"
+    EQUATION -> "Equation"; PRACTICE -> "Practice"; SQL -> "SQL"; PROG -> "Programming"; CODES -> "Codes"; ROUTINE -> "Routine"
     else -> TopicCatalog.groupTitle(key)
 }
 

@@ -36,7 +36,7 @@ object LongForm {
 
     /**
      * Written answers that are programs: rows of the written group, but the topic is a card on Practice (web parity:
-     * catalog.js PROGRAMMING), not on the Written list, and opens as one page grouped by sub-segment.
+     * catalog.js PROGRAMMING), not on the Written list, each opening on a page of its own (ProgramScreen).
      */
     const val PROGRAMMING = "programming"
 
