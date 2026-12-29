@@ -336,7 +336,7 @@ async function erLab(order) {
   const entry = `
     import { renderToStaticMarkup } from 'react-dom/server'
     import data from '${IQ}/src/data/er/er_uml.js'
-    import ErViz, { ErDiagram, ErLines, UmlDiagram, UmlRules } from '${IQ}/src/components/er/ErViz.jsx'
+    import ErViz, { ErDiagram, ErLines, UmlDiagram, UmlKinds, UmlRules } from '${IQ}/src/components/er/ErViz.jsx'
     import { uidFor } from '${IQ}/src/lib/qid.js'
     const PH = ['concept', 'rewrite', 'outer', 'inner', 'row']   // ErMode.jsx ROAD_PH
     // data-hl-block keys are the web's (ErMode.jsx).
@@ -367,7 +367,7 @@ async function erLab(order) {
         <section className="sl-trap"><h2>Exam trap</h2><ul>{l.trap.map((t, i) => <li key={i}><span data-hl-block={'trap' + i}>{t}</span></li>)}</ul></section>
         </div>
         <div className="sl-version" data-v="2" hidden>
-        <section className="sl-answer"><h2>UML class diagram</h2><UmlDiagram d={l.diagram} /><UmlRules rules={data.umlRules} notes={l.umlNotes} /></section>
+        <section className="sl-answer"><h2>UML class diagram</h2><UmlDiagram d={l.diagram} /><UmlKinds kinds={data.umlKinds} tip={data.umlKindsTip} d={l.diagram} /><UmlRules rules={data.umlRules} notes={l.umlNotes} /></section>
         </div>
       </article>
     )
